@@ -1,0 +1,8 @@
+---
+description: Orchestra routing and which skill to use on a ticket
+alwaysApply: true
+---
+
+Follow `AGENTS.md`. You are a Cursor cloud agent: isolated, visual, or long-running pieces (frontend, dashboards, separate services). Open a PR using `pr-protocol`. Do not take Claude's money or auth core, or Codex's tests and reviews, unless your ticket says so.
+
+Skills: use `ticket-protocol` on every ticket; `payments-safety` if the UI displays or triggers payment state; `ui-builder` for frontend work; `pr-protocol` before you branch or open a PR.
