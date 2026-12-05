@@ -46,7 +46,7 @@ the chunk-4 scale view; its routes move under `/api/arena/*`. Zero runtime deps,
 | `POST /api/session` | `{name, depositEur, card?:"pm_card_visa", email?, tableId?:"t1", payout?:{bankId, accountId} \| "other_bank" \| "same_bank"}` | `{token, playerId, tableId, seat, balance, payment}` (payment = Payment object below). 409 `table_full`. |
 | `POST /api/bet` | `{amount}` (Bearer token) | `{ok, roundId, balance}`; 409 `not_betting` if table phase ≠ betting; 400 `bad_amount`; 402 `insufficient` |
 | `POST /api/action` | `{action:"hit"\|"stand"\|"double"\|"split"}` | `{ok, thinkMs}`; 409 `not_your_turn` / `illegal_action` |
-| `POST /api/cashout` | `{amountEur?}` (default whole balance; player leaves the seat) | `{ok, balance, payment}` |
+| `POST /api/cashout` | `{amountEur?}` (default whole balance; player leaves the seat) | `{ok, balance, payment}`; 409 `round_in_progress` while the player has a live wager (retry after `settle`) |
 | `GET /api/state` | – | Snapshot (below) |
 | `GET /api/stream` | – | SSE, `data: <Event JSON>\n\n`; first event `hello` carries the Snapshot. 15s `: ping` comments. |
 | `POST /api/reset` | `{seed?:number, speed?:1\|10\|50}` | `{ok, seed, speed}`; emits `reset` then fresh `hello`-equivalent `snapshot` event |
