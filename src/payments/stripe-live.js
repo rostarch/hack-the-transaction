@@ -71,7 +71,7 @@ export function deposit(a) {
       const cu = await customerFor(a);
       const r = await call('POST', '/payment_intents', { amount: String(Math.round(a.amountEur * 100)), currency: 'eur', customer: cu.customer,
         payment_method: cu.pm, confirm: 'true', 'automatic_payment_methods[enabled]': 'true', 'automatic_payment_methods[allow_redirects]': 'never',
-        description: `House Edge deposit: ${a.name} → table ${a.tableId}`, receipt_email: a.email || '', ...flat({ metadata: { ...a.metadata, kind: 'deposit' } }) }, a.key);
+        description: `House Edge deposit: ${a.name} → table ${a.tableId}`, ...(a.email ? { receipt_email: a.email } : {}), ...flat({ metadata: { ...a.metadata, kind: 'deposit' } }) }, a.key);
       return result(r);
     } catch (e) { last = String(e.message); return { status: 'error', detail: last, stripe: null }; }
   });

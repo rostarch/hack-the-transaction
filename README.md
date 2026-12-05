@@ -36,3 +36,8 @@ are risk-proportionate: only deposits above the threshold trigger an open-bankin
 ## Business model
 B2B SaaS for online casinos, betting sites, poker rooms and their PSPs: subscription for continuous fraud red-teaming
 (attackers adapt every release of your rules), priced per brand / per monthly simulated volume.
+
+## Live casino demo (v2)
+`cp .env.example .env` (fill Stripe test key + OBP sandbox creds), `npm install`, `npm run demo` → http://localhost:3000/table.
+`npm run demo` starts the casino server and `bots/marco.js` (marco_92, a separate card-counting bot process). Probes:
+`/admin/payments` (Stripe + OBP results), `/admin/obp/proof` (read-back from the real OBP sandbox), `/admin/truth` (who is a bot).

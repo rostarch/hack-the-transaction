@@ -38,7 +38,8 @@ export async function deposit(a) {
     if (a.sim && wantStripe) lastSimStripe = Date.now();
     if (wantStripe) {
       const r = await sx.deposit({ ...a, metadata: meta(a), key: `${runId}-dep-${p.id}` });
-      Object.assign(p, { status: r.status, stripe: r.stripe, detail: r.detail });
+      if (a.sim && !['succeeded', 'requires_capture'].includes(r.status)) Object.assign(p, { stripe: r.stripe, detail: `crowd deposit (stripe ${r.detail}; simulated)` });
+      else Object.assign(p, { status: r.status, stripe: r.stripe, detail: r.detail });
     } else p.detail = sx.mode() === 'test' ? 'crowd deposit (batched, not sent to Stripe)' : 'simulated (no Stripe test key)';
     if (!a.sim && ['succeeded', 'requires_capture', 'simulated'].includes(p.status)) {
       p.obp = await bank.recordDeposit({ ...a, stripePi: p.stripe?.paymentIntentId });
