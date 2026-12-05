@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as payments from './payments/index.js';
 import { Casino } from './casino/index.js';
 import { CasinoError } from './casino/money.js';
-import { createDetector } from './detector/index.js';
+import { createDetector, DetectorConfigError } from './detector/index.js';
 import { createJourney } from './journey/index.js';
 import { createPresenter } from './presenter/index.js';
 import { createScale } from './scale/index.js';
@@ -171,6 +171,31 @@ function bearer(request) {
   return /^Bearer ([^\s]+)$/i.exec(request.headers?.authorization ?? '')?.[1];
 }
 
+function detectorSweep(casino, detector) {
+  const { players } = casino.truth();
+  const humans = players.filter(({ kind }) => kind === 'sim').length;
+  function point(sensitivity) {
+    let botsCaught = 0;
+    let humansFlagged = 0;
+    let exposureCents = 0;
+    for (const { playerId, kind } of players) {
+      const level = detector.levelAt(playerId, sensitivity);
+      if (kind === 'api') {
+        if (level === 'hold') botsCaught++;
+        else exposureCents += casino.players.get(playerId).balance;
+      } else if (kind === 'sim' && (level === 'review' || level === 'hold')) {
+        humansFlagged++;
+      }
+    }
+    return { sensitivity, botsCaught, humansFlagged,
+      falsePositivePct: humans ? 100 * humansFlagged / humans : 0, exposureEur: exposureCents / 100 };
+  }
+  return {
+    points: Array.from({ length: 10 }, (_, index) => point((index + 1) / 10)),
+    current: point(detector.getConfig().sensitivity),
+  };
+}
+
 export function createServer(options = {}) {
   const {
     seed = Number(process.env.SEED ?? 7), speed = Number(process.env.SPEED ?? 10), adapter = payments,
@@ -212,6 +237,12 @@ export function createServer(options = {}) {
           return json(response, casino.snapshot());
         case 'GET /api/suspicion':
           return json(response, detector.snapshot());
+        case 'GET /api/detector/config':
+          return json(response, detector.getConfig());
+        case 'POST /api/detector/config':
+          return json(response, detector.updateConfig(await body(request)));
+        case 'GET /api/detector/sweep':
+          return json(response, detectorSweep(casino, detector));
         case 'GET /api/journey':
           return json(response, journey.get());
         case 'POST /api/scale/run': {
@@ -295,8 +326,8 @@ export function createServer(options = {}) {
       }
     } catch (error) {
       if (error instanceof CasinoError) return json(response, { error: error.code, message: error.message }, error.status);
-      if (error instanceof BadRequest || error instanceof URIError) {
-        return json(response, { error: 'bad_request', message: error instanceof BadRequest ? error.message : 'Invalid path' }, 400);
+      if (error instanceof BadRequest || error instanceof DetectorConfigError || error instanceof URIError) {
+        return json(response, { error: 'bad_request', message: error instanceof URIError ? 'Invalid path' : error.message }, 400);
       }
       return json(response, { error: 'internal_error', message: 'Internal server error' }, 500);
     }

@@ -147,3 +147,30 @@ Steps (ordered): `floor_calm`, `marco_flagged`, `table`, `journey_deposit`, `jou
 `GET /api/presenter` → `{index, step, act:"floor"|"table"|"journey"|"scale", sub, playerId, total}`. `POST /api/presenter/next` / `POST /api/presenter/prev` move one step (journey_signals
 advances `sub` through the journey's signal steps before moving on), `POST /api/presenter {index|step|act, playerId?}` jumps. Every change broadcasts SSE `presenter` with the same object.
 playerId defaults to the most suspicious player (else marco_92). Reset (`/api/reset`) sets index 0. Nothing advances on a timer.
+
+## v2.4 — Live detector configuration and sensitivity sweep
+
+| Route | Request body | Response |
+|---|---|---|
+| `GET /api/detector/config` | – | DetectorConfig |
+| `POST /api/detector/config` | Partial DetectorConfig, including partial nested objects | Updated DetectorConfig, or 400 `bad_request` for invalid fields or values |
+| `GET /api/detector/sweep` | – | `{points:[Point], current:Point}` |
+
+DetectorConfig defaults to `{weights:{bet_count:0.55, accuracy:0.62, timing:0.76, fast_cashout:0.2, payout_bank:0.35}, thresholds:{watch:40, review:70, hold:85}, sensitivity:0.5}`.
+Weights and sensitivity are finite numbers in [0,1]. Thresholds are finite numbers satisfying
+`0 < watch < review < hold <= 100`. The score is rounded from `raw * 4 ** (2 * sensitivity - 1)`
+and capped at 100, or 69 before 15 hands. Here `raw` is the calibrated combined score before rounding or capping,
+with each signal's contribution given by its strength times its evidence weight times its configured weight.
+The highest threshold met determines the level. Config is in memory and survives room resets.
+
+A successful POST re-scores every known player since the room reset from retained evidence, including departed players.
+It emits the usual `suspicion` updates when the score or level changes and `alert` on upward level crossings.
+It also emits `detector_config` on the casino SSE stream with `tableId:null` and
+`data:{config, players:[{playerId, name, score, level}]}`. Re-scoring does not create holds or payments.
+
+The sweep evaluates the current active roster at sensitivities 0.1 through 1.0 in steps of 0.1 and at the configured
+sensitivity (`current`), using the configured weights and thresholds. It uses retained evidence without updating reports
+or emitting events. A Point is `{sensitivity, botsCaught, humansFlagged, falsePositivePct, exposureEur}`.
+Using the same kinds as `/admin/truth`, caught bots are API players at hold, flagged humans are sim players at
+review or hold, and falsePositivePct is the percentage of sim players flagged (0 with no sim players).
+Exposure is the sum in euros of active API player balances whose projected level is below hold.

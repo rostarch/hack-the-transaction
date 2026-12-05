@@ -9,6 +9,36 @@ const playWeight = (samples) => samples / (samples + 12);
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const percent = (value) => Math.round(value * 100) + '%';
 const trueCount = (table) => table.remaining > 0 ? table.count * 52 / table.remaining : 0;
+const defaultConfig = {
+  weights: { bet_count: 0.55, accuracy: 0.62, timing: 0.76, fast_cashout: 0.2, payout_bank: 0.35 },
+  thresholds: { watch: 40, review: 70, hold: 85 },
+  sensitivity: 0.5,
+};
+
+export class DetectorConfigError extends Error {}
+
+function patchNumbers(current, patch, max) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    throw new DetectorConfigError('Expected a config object');
+  }
+  for (const [key, value] of Object.entries(patch)) {
+    if (!Object.hasOwn(current, key) || !Number.isFinite(value) || value < 0 || value > max) {
+      throw new DetectorConfigError('Invalid detector setting: ' + key);
+    }
+  }
+  return { ...current, ...patch };
+}
+
+function patchConfig(current, patch) {
+  const { weights = {}, thresholds = {}, ...scalar } = patch;
+  const { sensitivity } = patchNumbers({ sensitivity: current.sensitivity }, scalar, 1);
+  const nextThresholds = patchNumbers(current.thresholds, thresholds, 100);
+  const { watch, review, hold } = nextThresholds;
+  if (!(0 < watch && watch < review && review < hold)) {
+    throw new DetectorConfigError('Thresholds must satisfy 0 < watch < review < hold');
+  }
+  return { weights: patchNumbers(current.weights, weights, 1), thresholds: nextThresholds, sensitivity };
+}
 
 function append(items, item, limit) {
   items.push(item);
@@ -85,6 +115,7 @@ export function createDetector(casino) {
   const tables = new Map();
   const alerts = [];
   const holds = [];
+  let config = structuredClone(defaultConfig);
 
   function join(data, tableId) {
     const { playerId, name, seat, payoutBankId } = data;
@@ -95,7 +126,7 @@ export function createDetector(casino) {
     });
   }
 
-  function review(player, force, record) {
+  function evaluate(player, sensitivity = config.sensitivity) {
     const { playerId, name, tableId, seat, hands } = player;
     const peers = [...players.values()].filter((peer) =>
       peer !== player && peer.active && peer.hands >= 15 && peer.decisions.length >= 15);
@@ -108,9 +139,9 @@ export function createDetector(casino) {
     const spread = timingSpread(player.times);
     const reasons = [];
     let survival = 1;
-    function add(id, label, detail, strength, cap, weight = playWeight(hands)) {
-      if (!(strength > 0) || !weight) return;
-      const contribution = strength * weight * cap;
+    function add(id, label, detail, strength, weight = playWeight(hands)) {
+      if (!(strength > 0) || !weight || !config.weights[id]) return;
+      const contribution = strength * weight * config.weights[id];
       survival *= 1 - contribution;
       reasons.push({ id, label, detail, strength, contribution });
     }
@@ -118,14 +149,14 @@ export function createDetector(casino) {
     const heat = heatRatio(player.bets);
     add('bet_count', 'Bets big only when the deck favours him',
       'bets ' + heat.ratio.toFixed(1) + '× more when the deck is hot (' + heat.hot + ' hot hands, r = ' + r.toFixed(2) + ')',
-      Math.max(clamp((heat.ratio - 1.6) / 1.8), player.bets.length >= 40 ? clamp((r - 0.35) / 0.4) : 0), 0.55);
+      Math.max(clamp((heat.ratio - 1.6) / 1.8), player.bets.length >= 40 ? clamp((r - 0.35) / 0.4) : 0));
     add('accuracy', 'Plays like a textbook: ' + percent(rate) + ' perfect',
       percent(rate) + ' vs typical ' + percent(typical),
-      player.decisions.length >= 30 ? clamp((rate - Math.max(typical, 0.88) - 0.03) / 0.06) : 0, 0.62,
+      player.decisions.length >= 30 ? clamp((rate - Math.max(typical, 0.88) - 0.03) / 0.06) : 0,
       playWeight(Math.min(hands, player.decisions.length)));
     add('timing', 'Reacts like a metronome',
       'decision times vary ±' + percent(spread) + ' (humans ±60%)',
-      player.times.length >= 2 ? clamp((0.35 - spread) / 0.25) : 0, 0.76,
+      player.times.length >= 2 ? clamp((0.35 - spread) / 0.25) : 0,
       playWeight(Math.min(hands, player.times.length)));
 
     const paymentWeight = hands < 20 ? 0.5 : 1;
@@ -133,25 +164,33 @@ export function createDetector(casino) {
     const payoutBank = player.payoutBankId;
     add('payout_bank', 'Cashes out to a different bank than he paid from',
       'Deposit source: ' + sourceBank + ', payout destination: ' + payoutBank,
-      payoutBank && payoutBank !== sourceBank ? 0.7 : 0, 0.35, paymentWeight);
+      payoutBank && payoutBank !== sourceBank ? 0.7 : 0, paymentWeight);
     if (player.fastCashout) {
       const { netCents, elapsed } = player.fastCashout;
       add('fast_cashout', 'Requests a cash-out soon after a big win',
         'Cash-out after a €' + (netCents / 100) + ' net round win (' + Math.round(elapsed / 1000) + ' game seconds)',
-        1, 0.2, paymentWeight);
+        1, paymentWeight);
     }
 
     // Calibrate the combined score once enough play has been observed. A steep
     // bet ramp can have a low linear correlation across several negative shoes.
     const calibration = 1 + 0.32 * clamp((hands - 20) / 40);
-    const score = Math.min(hands < 15 ? 69 : 100, Math.round(100 * (1 - survival ** calibration)));
-    const level = levels[score >= 85 ? 3 : score >= 70 ? 2 : score >= 40 ? 1 : 0];
+    const raw = 100 * (1 - survival ** calibration);
+    const score = Math.min(hands < 15 ? 69 : 100, Math.round(raw * 4 ** (2 * sensitivity - 1)));
+    const { watch, review, hold } = config.thresholds;
+    const level = score >= hold ? 'hold' : score >= review ? 'review' : score >= watch ? 'watch' : 'calm';
+    reasons.sort((a, b) => b.contribution - a.contribution);
+    return { playerId, name, tableId, seat, score, level, hands,
+      reasons: reasons.map(({ id, label, detail, strength }) => ({ id, label, detail, strength })) };
+  }
+
+  function review(player, force, record) {
+    const assessment = evaluate(player);
+    const { playerId, name, tableId, score, level, hands, reasons } = assessment;
     const previous = player.report;
     const history = record || score !== previous?.score
       ? [...(previous?.history ?? []), score].slice(-40) : previous.history;
-    reasons.sort((a, b) => b.contribution - a.contribution);
-    const report = { playerId, name, tableId, seat, score, level, hands,
-      reasons: reasons.map(({ id, label, detail, strength }) => ({ id, label, detail, strength })), history };
+    const report = { ...assessment, history };
     player.report = report;
     const published = player.published;
     if (force || Math.abs(score - (published?.score ?? 0)) >= 1 || level !== (published?.level ?? 'calm')) {
@@ -165,6 +204,7 @@ export function createDetector(casino) {
       append(alerts, alert, 30);
       casino.publish('alert', tableId, alert);
     }
+    return { playerId, name, score, level };
   }
 
   function observe({ type, tableId, data, t }) {
@@ -278,6 +318,22 @@ export function createDetector(casino) {
 
   casino.on('event', observe);
   return {
+    getConfig() {
+      return structuredClone(config);
+    },
+    updateConfig(patch) {
+      config = patchConfig(config, patch);
+      const payload = {
+        config: structuredClone(config),
+        players: [...players.values()].map((player) => review(player, false, false)),
+      };
+      casino.publish('detector_config', null, payload);
+      return payload.config;
+    },
+    levelAt(playerId, sensitivity) {
+      const player = players.get(playerId);
+      return player ? evaluate(player, sensitivity).level : 'calm';
+    },
     snapshot() {
       return { players: Object.fromEntries([...players.values()]
         .filter((player) => player.report).map((player) => [player.playerId, player.report])),
