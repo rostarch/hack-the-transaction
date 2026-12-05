@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, appendFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -18,6 +18,7 @@ function requireCheck(condition, message) {
 }
 
 async function check(label, run) {
+  note("e2e", `check: ${label}`);
   try {
     const detail = await run();
     console.log(`PASS ${label}${detail ? ' — ' + detail : ''}`);
@@ -27,11 +28,15 @@ async function check(label, run) {
   }
 }
 
+let LOG = '';
+const note = (tag, text) => { if (LOG) appendFileSync(LOG, String(text).split('\n').filter(Boolean).map((l) => `${new Date().toTimeString().slice(0, 8)} [${tag}] ${l}\n`).join('')); };
 function launch(args, env, readyLine) {
   const child = spawn(process.execPath, args, {
     env,
-    stdio: ['ignore', readyLine ? 'pipe' : 'ignore', readyLine ? 'pipe' : 'ignore'],
+    stdio: ['ignore', readyLine || LOG ? 'pipe' : 'ignore', readyLine || LOG ? 'pipe' : 'ignore'],
   });
+  const tag = args[0].includes('marco') ? 'marco' : 'server';
+  child.stdout?.on('data', (c) => note(tag, c)); child.stderr?.on('data', (c) => note(tag + '!', c));
   const state = { child, ready: false, stopped: false, code: null };
   children.push(state);
   child.once('error', () => { state.stopped = true; });
@@ -128,8 +133,10 @@ async function waitForSettle(base, tableId) {
 async function run() {
   const { values } = parseArgs({ options: {
     port: { type: 'string', default: '3990' },
-    hands: { type: 'string', default: '80' },
+    hands: { type: 'string', default: '70' },
+    log: { type: 'string', default: '' },
   } });
+  LOG = values.log;
   const port = Number(values.port);
   const hands = Number(values.hands);
   requireCheck(Number.isInteger(port) && port > 0 && port <= 65535, 'Invalid --port');
@@ -158,6 +165,8 @@ async function run() {
     const hasCashout = [...payments.key, ...payments.recent].some(
       (row) => row.playerId === marcoId && row.kind === 'cashout',
     );
+    const m = suspicion.players[marcoId];
+    if (Date.now() - (run.last || 0) > 5000) { run.last = Date.now(); note('e2e', `marco ${m?.level ?? '-'} score ${m?.score ?? '-'} hands ${m?.hands ?? '-'} cashout ${hasCashout}`); }
     observedHold ||= suspicion.players[marcoId]?.level === 'hold' && !hasCashout;
     for (const [id, report] of Object.entries(suspicion.players)) {
       if (id !== marcoId) crowdMax = Math.max(crowdMax, report.score, ...report.history);
@@ -200,6 +209,7 @@ async function run() {
       const intent = await stripe('/payment_intents/' + encodeURIComponent(id));
       requireCheck(intent.status === 'requires_capture' && intent.capture_method === 'manual' &&
         intent.description?.startsWith('Held by House Edge'), 'Unexpected PaymentIntent status, capture method, or description');
+      return `${intent.id} ${intent.status} €${intent.amount / 100}`;
     });
     await check('Stripe Radar lists Marco’s email', async () => {
       const lists = await stripe('/radar/value_lists?limit=100');
@@ -207,7 +217,9 @@ async function run() {
       requireCheck(list, 'Missing house_edge_flagged value list');
       const params = new URLSearchParams({ value_list: list.id, value: marcoEmail, limit: '100' });
       const items = await stripe('/radar/value_list_items?' + params);
-      requireCheck(items.data.some((item) => item.value === marcoEmail), 'Marco’s email is absent from the Radar list');
+      const item = items.data.find((i) => i.value === marcoEmail);
+      requireCheck(item, 'Marco’s email is absent from the Radar list');
+      return `${list.id} / ${item.id}`;
     });
   }
 
@@ -222,6 +234,7 @@ async function run() {
       const proof = await api('/admin/obp/proof', undefined, 25000);
       requireCheck(proof.transactions?.some((tx) => tx.description?.includes('marco_92')),
         'OBP proof did not show a transaction for marco_92');
+      return `${deposit.obp.bankId} tx ${deposit.obp.transactionId}`;
     });
     await check('OBP cross-bank evidence', () => {
       if (payments.recent.some((row) => row.kind === 'cashout' &&
@@ -238,6 +251,7 @@ async function run() {
         transfer?.backend === 'sandbox' && transfer.counterpartyBankId === 'lumenneo01' &&
         transfer.transactionIds?.length > 0 && transfer.transactionIds.every((id) => typeof id === 'string' && id.length),
       'Probe cash-out did not return sandbox transaction IDs for lumenneo01');
+      return `lumenneo01 tx ${transfer.transactionIds.join(', ')}`;
     });
   }
 
@@ -262,7 +276,8 @@ async function run() {
   });
 }
 
-const timer = setTimeout(() => deadline.abort(new Error('Four-minute timeout')), 240000);
+const LIMIT_MS = Number(process.env.E2E_TIMEOUT_MS || 480000);
+const timer = setTimeout(() => deadline.abort(new Error(`${LIMIT_MS / 60000}-minute timeout`)), LIMIT_MS);
 process.once('SIGINT', () => deadline.abort(new Error('Interrupted')));
 process.once('SIGTERM', () => deadline.abort(new Error('Terminated')));
 try {

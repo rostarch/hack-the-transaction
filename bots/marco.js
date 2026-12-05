@@ -234,6 +234,8 @@ async function run({ url, tableId, hands, port }) {
         console.log('Marco cashed out');
         finished = true;
         token = playerId = undefined;
+        // the session is over: leave cleanly so scripted runs (e2e, CI) see the bot exit
+        setTimeout(shutdown, 1500).unref?.();
       } catch {
         if (!signal.aborted) {
           console.error('Cashout could not be confirmed');
