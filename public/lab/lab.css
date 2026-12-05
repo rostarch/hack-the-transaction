@@ -58,20 +58,21 @@ h2 { font: 400 26px/1.1 var(--serif); }
   list-style: none;
   padding: 0 12px 0 0;
   margin: 6px 0 0;
-  max-height: 158px;
-  overflow: auto;
+  max-height: 220px;
+  overflow: hidden;
   scrollbar-color: var(--g3) transparent;
 }
 #feed li { padding: 8px 0; border-top: 2px solid var(--line); }
 #feed li:first-child { border-top: 0; }
-#feed .enter { animation: enter 350ms var(--ease) both; }
-@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+#feed .enter { animation: enter 300ms var(--ease) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(-14px); } }
 
 #weights { display: grid; gap: 3px; margin-top: 8px; }
 .weight { display: grid; grid-template-columns: 140px minmax(0, 1fr) 4ch; align-items: center; gap: 12px; }
 .weight dd { text-align: right; color: var(--g3); font-variant-numeric: tabular-nums; }
+.weight-ctrl { display: grid; gap: 4px; min-width: 0; }
 .track { height: 9px; background: var(--line); border-radius: 99px; overflow: hidden; }
-.track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--g3); transition: width 550ms var(--ease); }
+.track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--g3); transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1); }
 
 .control-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 9px; }
 .controls input { accent-color: var(--text); cursor: pointer; margin: 0; }

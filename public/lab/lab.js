@@ -21,11 +21,17 @@ const weights = Object.entries(signals).map(([key, label]) => {
   const input = document.createElement('input');
   input.type = 'range'; input.min = '0'; input.max = '1'; input.step = '0.01'; input.value = '0';
   input.setAttribute('aria-label', label);
+  const track = document.createElement('div');
+  track.className = 'track';
+  const bar = track.appendChild(document.createElement('span'));
+  const wrap = document.createElement('div');
+  wrap.className = 'weight-ctrl';
+  wrap.append(track, input);
   const value = document.createElement('dd');
   value.textContent = '—';
-  row.append(name, input, value);
+  row.append(name, wrap, value);
   byId('weights').append(row);
-  return { key, input, value };
+  return { key, input, value, bar };
 });
 const figures = [
   { node: byId('caught'), key: 'caughtPct', format: (value) => percent.format(value / 100) },
@@ -62,7 +68,7 @@ function animateFigure(figure, target) {
   }
   const start = performance.now();
   function tick(now) {
-    const progress = Math.min(1, (now - start) / 550);
+    const progress = Math.min(1, (now - start) / 600);
     figure.current = from + (target - from) * (1 - (1 - progress) ** 3);
     figure.node.textContent = figure.format(figure.current);
     if (progress < 1) figure.frame = requestAnimationFrame(tick);
@@ -70,36 +76,83 @@ function animateFigure(figure, target) {
   figure.frame = requestAnimationFrame(tick);
 }
 
-function seriesPath(key) {
+function seriesPoints(key) {
   const step = 640 / Math.max(1, rounds.length - 1);
-  const points = rounds.map((round, index) => {
+  return rounds.map((round, index) => {
     const value = Math.max(0, Math.min(100, round[key]));
     return [index * step, 124 - value * 1.2];
   });
-  const [[firstX, firstY]] = points;
-  if (points.length === 1) return `M ${firstX} ${firstY} h 0.1`;
-
-  let path = `M ${firstX} ${firstY}`;
-  for (let index = 1; index < points.length; index += 1) {
-    const [previousX, previousY] = points[index - 1];
-    const [x, y] = points[index];
-    const midX = (previousX + x) / 2;
-    path += ` C ${midX} ${previousY}, ${midX} ${y}, ${x} ${y}`;
+}
+// Fritsch–Carlson monotone cubic, so the line doesn't overshoot.
+function monotonePath(points) {
+  if (!points.length) return '';
+  const n = points.length;
+  if (n === 1) return `M ${points[0][0]} ${points[0][1]} h 0.1`;
+  const dx = [], m = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = points[i + 1][0] - points[i][0] || 1e-6;
+    m[i] = (points[i + 1][1] - points[i][1]) / dx[i];
+  }
+  const t = new Array(n);
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = (m[i - 1] * m[i] <= 0) ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  let path = `M ${points[0][0]} ${points[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = points[i], [x1, y1] = points[i + 1];
+    path += ` C ${x0 + dx[i] / 3} ${y0 + t[i] * dx[i] / 3}, ${x1 - dx[i] / 3} ${y1 - t[i + 1] * dx[i] / 3}, ${x1} ${y1}`;
   }
   return path;
+}
+function lerpPts(from, to, p) {
+  const n = to.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const b = to[i];
+    const a = from[Math.min(i, from.length - 1)] || b;
+    // If a new point appeared, grow it from the previous end.
+    const src = (i >= from.length) ? from[from.length - 1] || b : a;
+    out.push([src[0] + (b[0] - src[0]) * p, src[1] + (b[1] - src[1]) * p]);
+  }
+  return out;
+}
+const chartAnim = {};
+function animatePath(id, key) {
+  const el = byId(id); if (!el) return;
+  const to = seriesPoints(key);
+  const from = el._pts && el._pts.length ? el._pts : to;
+  cancelAnimationFrame(chartAnim[id]);
+  if (reducedMotion.matches || !from.length) {
+    el._pts = to; el.setAttribute('d', monotonePath(to)); return;
+  }
+  const start = performance.now();
+  function tick(now) {
+    const raw = Math.min(1, (now - start) / 500);
+    const p = 1 - (1 - raw) ** 3;
+    const pts = lerpPts(from, to, p);
+    el._pts = pts;
+    el.setAttribute('d', monotonePath(pts));
+    if (raw < 1) chartAnim[id] = requestAnimationFrame(tick);
+    else el._pts = to;
+  }
+  chartAnim[id] = requestAnimationFrame(tick);
 }
 
 function renderLatest(round) {
   for (const figure of figures) animateFigure(figure, round[figure.key]);
   if (!weightDirty) {
-    for (const { key, input, value } of weights) {
+    for (const { key, input, value, bar } of weights) {
       const v = Number(round.weights?.[key] ?? 0);
       input.value = v;
       value.textContent = v.toFixed(2);
+      if (bar) bar.style.width = `${v * 100}%`;
     }
   }
-  byId('caught-line').setAttribute('d', seriesPath('caughtPct'));
-  byId('false-line').setAttribute('d', seriesPath('falsePosPct'));
+  animatePath('caught-line', 'caughtPct');
+  animatePath('false-line', 'falsePosPct');
   const first = rounds[0].round;
   byId('round-range').textContent = first === round.round
     ? `Round ${first}`
@@ -133,7 +186,7 @@ function addFeedItem(round, animate) {
   item.textContent = text;
   if (animate) item.className = 'enter';
   feed.prepend(item);
-  if (feed.children.length > 8) feed.lastElementChild.remove();
+  if (feed.children.length > 6) feed.lastElementChild.remove();
   byId('feed-empty').hidden = true;
 }
 
@@ -141,7 +194,7 @@ function replaceRounds(history) {
   rounds = history.slice(-roundLimit);
   feed.replaceChildren();
   byId('feed-empty').hidden = rounds.length > 0;
-  for (const round of rounds.slice(-8)) addFeedItem(round, false);
+  for (const round of rounds.slice(-6)) addFeedItem(round, false);
   if (rounds.length) {
     renderLatest(rounds.at(-1));
     return;
