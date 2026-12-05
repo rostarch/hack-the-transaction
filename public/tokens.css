@@ -5,7 +5,7 @@
   --line:rgba(255,240,225,.08); --line-strong:rgba(255,240,225,.16);
   --surface:#38332e; --surface-2:#403a34; --felt:#3f6b55; --felt-rim:#648370; --lamp:255,217,160;
   --hi:inset 0 1px 0 rgba(255,245,230,.07); --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 28px rgba(0,0,0,.28); --r:12px;
-  --amber:#e8a33d; --red:#ff7474;            /* suspicion only */
+  --amber:#e8a33d; --red:#e5484d;            /* suspicion only */
   --sans:'Geist',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;
   --serif:'Source Serif 4',Georgia,'Times New Roman',serif; /* headlines, big figures, wordmark; italic for the key phrase */
   --mono:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;
