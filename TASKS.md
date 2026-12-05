@@ -22,6 +22,7 @@
 | C11A | scroll story shell + beats 1-2 (Opus) | claude | in-progress | agent/claude-C11A | public/story/index.html, story.css, beats12.* | screenshot | |
 | C11B | scroll story beats 3-5 (Opus) | claude | in-progress | agent/claude-C11B | public/story/beats345.* | screenshot | |
 | C12 | legit signals only + 3-seed tests + DEMO-SCRIPT beats (codex) | codex | in-progress | agent/codex-C12 | src/detector/*, test/*, docs/DEMO-SCRIPT.md | test | |
+| C13 | adjustable live detector: /api/detector/config + sweep (codex, backend only) | codex | in-progress | agent/codex-C13 | src/detector/*, src/server.js, test/*, interfaces/CONTRACT.md | test | |
 | C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | done | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
 
 ## C9 brief
