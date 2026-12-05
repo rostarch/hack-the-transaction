@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>House Edge — Scale preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="./views.css"><link rel="stylesheet" href="./scale.css">
+<style>html,body{margin:0;height:100%;background:var(--bg);color:var(--text)}#root{height:100%}</style>
+<script>window.__errs=[];addEventListener('error',e=>__errs.push(String(e.message)));addEventListener('unhandledrejection',e=>__errs.push(String(e.reason)));</script>
+</head><body><div id="root"></div>
+<script type="module">
+import { mountScale } from './scale.js';
+const root = document.getElementById('root');
+window.view = mountScale(root, { onClose: () => console.log('close') });
+</script></body></html>
