@@ -1,7 +1,10 @@
+import './hermetic.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
+import { betAmount, decideAction, hiLoValue, sampleThinkMs, trueCount } from '../bots/marco-core.js';
 import { Casino } from '../src/casino/index.js';
 import { createRng } from '../src/casino/rng.js';
 import { createDetector } from '../src/detector/index.js';
@@ -91,15 +94,27 @@ test('a sparse bet ramp can still reach hold with sustained timing, accuracy and
   assert.equal(report.level, 'hold');
 });
 
-test('only an early first credited deposit contributes payment evidence', () => {
-  const { detector, emit, setTime } = fixture({ automated: false });
-  const late = 'p_late';
-  emit('player_join', { playerId: late, name: 'Late', seat: 1, payoutBankId: 'houseedge01' });
-  emit('payment', { playerId: late, kind: 'deposit', status: 'declined', amountEur: 2500 });
-  setTime(60_001);
-  for (const id of [playerId, late]) {
-    emit('payment', { playerId: id, kind: 'deposit', status: 'simulated', amountEur: 2500 });
-    assert.deepEqual(detector.snapshot().players[id].reasons, []);
+test('deposit size never contributes suspicion', () => {
+  const { detector, emit } = fixture({ automated: false });
+  emit('payment', { playerId, kind: 'deposit', status: 'succeeded', amountEur: 10000 });
+  assert.equal(detector.snapshot().players[playerId].score, 0);
+  assert.deepEqual(detector.snapshot().players[playerId].reasons, []);
+});
+
+test('fast cash-out requires a large net round win followed by a cash-out within the window', () => {
+  for (const [nets, delay, expected] of [
+    [[600, -200], 1000, false],
+    [[500], 60001, false],
+    [[300, 200], 60000, true],
+  ]) {
+    const { detector, emit, setTime } = fixture({ automated: false });
+    setTime(1000);
+    emit('settle', { results: nets.map((net) => ({ playerId, net })) });
+    const hasSignal = () => detector.snapshot().players[playerId].reasons.some(({ id }) => id === 'fast_cashout');
+    assert.equal(hasSignal(), false);
+    setTime(1000 + delay);
+    emit('payment', { playerId, kind: 'cashout', status: 'held', amountEur: 1500 });
+    assert.equal(hasSignal(), expected);
   }
 });
 
@@ -154,7 +169,7 @@ test('suspicion API and player snapshot share reports and reset clears old evide
     const { players, alerts, holds } = await request('/api/suspicion');
     assert.deepEqual(alerts, []);
     assert.deepEqual(holds, []);
-    assert.deepEqual(players[playerId].reasons.map(({ id }) => id).sort(), ['deposit', 'payout_bank']);
+    assert.deepEqual(players[playerId].reasons.map(({ id }) => id).sort(), ['payout_bank']);
     const state = await request('/api/state');
     assert.deepEqual(state.suspicion, players);
     assert.equal(state.players.find((player) => player.playerId === playerId).payoutBankId, 'lumenneo01');
@@ -164,3 +179,109 @@ test('suspicion API and player snapshot share reports and reset clears old evide
     server.close();
   }
 });
+
+
+// Drive the real table and crowd loops with virtual game time. Let pending
+// action, funding and rotation microtasks finish between scheduled wakes.
+function virtualClock(clock) {
+  let now = 0;
+  let waits = [];
+  clock.now = () => now;
+  clock.sleep = (delay, signal) => new Promise((resolve) => {
+    if (clock.closed || signal?.aborted) return resolve(false);
+    const wake = () => {
+      signal?.removeEventListener('abort', wake);
+      waits = waits.filter((wait) => wait.wake !== wake);
+      resolve(!clock.closed && !signal?.aborted);
+    };
+    waits.push({ at: now + delay, wake });
+    signal?.addEventListener('abort', wake, { once: true });
+  });
+  return async function advance() {
+    await setImmediate();
+    assert.ok(waits.length, 'expected a scheduled game event');
+    const next = waits.reduce((first, wait) => wait.at < first.at ? wait : first);
+    now = next.at;
+    next.wake();
+    await setImmediate();
+  };
+}
+
+for (const seed of [7, 42, 1337]) {
+  test('Marco is held and the crowd stays below review at seed ' + seed, async () => {
+    const adapter = {
+      reset() {},
+      async deposit(input) { return { ...input, status: 'simulated', kind: 'deposit' }; },
+      async cashout(input) {
+        return { ...input, status: input.hold ? 'held' : 'simulated', kind: 'cashout' };
+      },
+    };
+    const casino = new Casino({ seed, adapter });
+    const advance = virtualClock(casino.clock);
+    const detector = createDetector(casino);
+    casino.holdPolicy = detector.holdPolicy;
+    const table = casino.tables[0];
+    const rounds = new Map(casino.tables.map(({ id }) => [id, 0]));
+    const rng = createRng(seed);
+    let count = 0;
+    let remaining = 311;
+    let marcoHands = 0;
+    let reportBeforeCashout;
+    let cashout;
+    let tableError;
+    let worstCrowdReport;
+
+    try {
+      const { playerId, token } = await casino.session({
+        name: 'marco_92', depositEur: 2500, payout: 'other_bank',
+      });
+      const marco = casino.player(token);
+      casino.on('tableError', (error) => { tableError = error; });
+      casino.on('event', ({ type, tableId, data }) => {
+        if (type === 'suspicion' && data.playerId !== playerId && data.score > (worstCrowdReport?.score ?? -1)) {
+          worstCrowdReport = data;
+        }
+        if (type === 'settle') rounds.set(tableId, rounds.get(tableId) + 1);
+        if (tableId !== table.id) return;
+        if (type === 'shuffle') {
+          count = 0;
+          remaining = data.decks * 52 - 1;
+        }
+        if (type === 'card') {
+          remaining = data.shoe.remaining;
+          if (data.faceUp) count += hiLoValue(data.card);
+        }
+        if (type === 'hole_reveal') count += hiLoValue(data.card);
+        if (type === 'round_start' && !cashout) {
+          const amount = Math.min(betAmount(trueCount(count, remaining)), Math.floor(marco.balance / 100));
+          if (amount >= 10) table.bet(marco, amount);
+        }
+        if (type === 'turn' && data.playerId === playerId) {
+          const { action } = decideAction(data, trueCount(count, remaining));
+          const { cancel } = table.turn;
+          void casino.clock.sleep(sampleThinkMs(() => rng.next()), cancel.signal).then((awake) => {
+            if (awake) table.action(marco, action);
+          });
+        }
+        if (type === 'settle' && !cashout) {
+          marcoHands += data.results.filter((result) => result.playerId === playerId).length;
+          if (marcoHands >= 80 || marco.balance >= 450000) {
+            reportBeforeCashout = detector.snapshot().players[playerId];
+            // The table enters pause immediately after publishing settlement.
+            cashout = Promise.resolve().then(() => casino.cashout(token));
+          }
+        }
+      });
+
+      while (Math.min(...rounds.values()) < 160) {
+        await advance();
+        if (tableError) throw tableError;
+      }
+      assert.equal(reportBeforeCashout?.level, 'hold', JSON.stringify(reportBeforeCashout));
+      assert.equal((await cashout).payment.status, 'held');
+      assert.ok(worstCrowdReport && ['calm', 'watch'].includes(worstCrowdReport.level), JSON.stringify(worstCrowdReport));
+    } finally {
+      casino.close();
+    }
+  });
+}

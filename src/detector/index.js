@@ -3,7 +3,9 @@ import { basicAction } from '../casino/strategy.js';
 
 const levels = ['calm', 'watch', 'review', 'hold'];
 const credited = new Set(['succeeded', 'simulated', 'requires_capture']);
-const playWeight = (samples) => samples / (samples + 18);
+const fastCashoutMs = 60_000;
+const largeWinCents = 50_000;
+const playWeight = (samples) => samples / (samples + 12);
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const percent = (value) => Math.round(value * 100) + '%';
 const trueCount = (table) => table.remaining > 0 ? table.count * 52 / table.remaining : 0;
@@ -84,11 +86,11 @@ export function createDetector(casino) {
   const alerts = [];
   const holds = [];
 
-  function join(data, tableId, t) {
+  function join(data, tableId) {
     const { playerId, name, seat, payoutBankId } = data;
     if (players.has(playerId)) return;
     players.set(playerId, {
-      playerId, name, seat, tableId, payoutBankId, joinedT: data.joinedT ?? t, active: true,
+      playerId, name, seat, tableId, payoutBankId, active: true,
       bets: [], decisions: [], times: [], minBet: Infinity, hands: 0,
     });
   }
@@ -119,20 +121,25 @@ export function createDetector(casino) {
       Math.max(clamp((heat.ratio - 1.6) / 1.8), player.bets.length >= 40 ? clamp((r - 0.35) / 0.4) : 0), 0.55);
     add('accuracy', 'Plays like a textbook: ' + percent(rate) + ' perfect',
       percent(rate) + ' vs typical ' + percent(typical),
-      player.decisions.length >= 30 ? clamp((rate - Math.max(typical, 0.88) - 0.03) / 0.06) : 0, 0.45,
+      player.decisions.length >= 30 ? clamp((rate - Math.max(typical, 0.88) - 0.03) / 0.06) : 0, 0.62,
       playWeight(Math.min(hands, player.decisions.length)));
     add('timing', 'Reacts like a metronome',
       'decision times vary ±' + percent(spread) + ' (humans ±60%)',
-      player.times.length >= 2 ? clamp((0.35 - spread) / 0.25) : 0, 0.5,
+      player.times.length >= 2 ? clamp((0.35 - spread) / 0.25) : 0, 0.76,
       playWeight(Math.min(hands, player.times.length)));
 
     const paymentWeight = hands < 20 ? 0.5 : 1;
-    add('deposit', 'Large first deposit on a brand-new account',
-      'First deposit of €' + player.depositAmount + ' within a minute',
-      player.depositAmount >= 2500 ? 0.8 : player.depositAmount >= 1500 ? 0.6 : 0, 0.3, paymentWeight);
-    const differentBank = player.payoutBankId && player.payoutBankId !== 'houseedge01';
+    const sourceBank = player.depositBankId ?? 'houseedge01';
+    const payoutBank = player.payoutBankId;
     add('payout_bank', 'Cashes out to a different bank than he paid from',
-      'Pays in from House Edge Bank, cashes out to ' + ({ lumenneo01: 'Lumen Neobank (LT)', houseedge01: 'House Edge Bank' }[player.payoutBankId] || player.payoutBankId), differentBank ? 0.7 : 0, 0.35, paymentWeight);
+      'Deposit source: ' + sourceBank + ', payout destination: ' + payoutBank,
+      payoutBank && payoutBank !== sourceBank ? 0.7 : 0, 0.35, paymentWeight);
+    if (player.fastCashout) {
+      const { netCents, elapsed } = player.fastCashout;
+      add('fast_cashout', 'Requests a cash-out soon after a big win',
+        'Cash-out after a €' + (netCents / 100) + ' net round win (' + Math.round(elapsed / 1000) + ' game seconds)',
+        1, 0.2, paymentWeight);
+    }
 
     // Calibrate the combined score once enough play has been observed. A steep
     // bet ramp can have a low linear correlation across several negative shoes.
@@ -167,7 +174,7 @@ export function createDetector(casino) {
       alerts.length = holds.length = 0;
     }
     if (type === 'snapshot') {
-      for (const player of data.players) join(player, player.tableId, t);
+      for (const player of data.players) join(player, player.tableId);
     }
     if (!tableId) return;
     if (!tables.has(tableId)) tables.set(tableId, { count: 0, remaining: 311, cards: new Map() });
@@ -175,7 +182,7 @@ export function createDetector(casino) {
     const player = players.get(data.playerId);
     switch (type) {
       case 'player_join':
-        join(data, tableId, t);
+        join(data, tableId);
         break;
       case 'player_leave':
         if (player) player.active = false;
@@ -228,16 +235,19 @@ export function createDetector(casino) {
         break;
       }
       case 'settle': {
-        const settled = new Set();
-        for (const { playerId } of data.results) {
+        const settled = new Map();
+        for (const { playerId, net } of data.results) {
           const participant = players.get(playerId);
           if (!participant) continue;
           participant.hands++;
-          settled.add(playerId);
+          settled.set(playerId, (settled.get(playerId) ?? 0) + Math.round((net ?? 0) * 100));
           if (participant.pendingBet) {
             append(participant.bets, participant.pendingBet, 120);
             participant.pendingBet = undefined;
           }
+        }
+        for (const [id, netCents] of settled) {
+          if (netCents >= largeWinCents) players.get(id).lastLargeWin = { t, netCents };
         }
         for (const participant of players.values()) {
           if (participant.tableId === tableId && participant.active) {
@@ -248,9 +258,15 @@ export function createDetector(casino) {
       }
       case 'payment':
         if (!player) break;
-        if (data.kind === 'deposit' && credited.has(data.status) && !player.firstDeposit) {
-          player.firstDeposit = true;
-          if (t - player.joinedT <= 60_000) player.depositAmount = data.amountEur;
+        if (data.kind === 'deposit' && credited.has(data.status) && data.obp?.bankId) {
+          player.depositBankId = data.obp.bankId;
+        }
+        if (data.kind === 'cashout') {
+          const win = player.lastLargeWin;
+          const elapsed = t - win?.t;
+          if (elapsed >= 0 && elapsed <= fastCashoutMs) {
+            player.fastCashout = { netCents: win.netCents, elapsed };
+          }
         }
         review(player, true, true);
         break;

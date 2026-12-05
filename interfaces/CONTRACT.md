@@ -124,7 +124,7 @@ Levels: calm <40, watch 40–69, review 70–84, hold ≥85. Reason ids and plai
 - `bet_count` "Bets big only when the deck favours him" (corr. of bet units vs detector's own Hi-Lo true count)
 - `accuracy` "Plays like a textbook: 99% perfect" (vs crowd median, e.g. "typical player 88%")
 - `timing` "Reacts like a metronome" (think-time spread vs crowd)
-- `deposit` "Large first deposit on a brand-new account"
+- `fast_cashout` "Requests a cash-out soon after a big win" (cash-out payment observed within 60 game seconds of a net round win of at least €500)
 - `payout_bank` "Cashes out to a different bank than he paid from"
 Evidence is weighted by sample size (n/(n+k)), so scores rise gradually; with <15 hands nothing exceeds watch.
 `GET /api/suspicion` → `{players:{[playerId]: <suspicion data>}, alerts:[last 30 alert data], holds:[...]}`; snapshot also gets `suspicion` (same players map).
