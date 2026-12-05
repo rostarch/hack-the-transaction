@@ -118,7 +118,22 @@ function replaceRounds(history) {
   feed.replaceChildren();
   byId('feed-empty').hidden = rounds.length > 0;
   for (const round of rounds.slice(-8)) addFeedItem(round, false);
-  if (rounds.length) renderLatest(rounds.at(-1));
+  if (rounds.length) {
+    renderLatest(rounds.at(-1));
+    return;
+  }
+  for (const figure of figures) {
+    cancelAnimationFrame(figure.frame);
+    figure.current = undefined;
+    figure.node.textContent = '—';
+  }
+  for (const { bar, value } of weights) {
+    bar.style.width = '0%';
+    value.textContent = '—';
+  }
+  byId('caught-line').removeAttribute('d');
+  byId('false-line').removeAttribute('d');
+  byId('round-range').textContent = '';
 }
 
 function addRound(round) {
