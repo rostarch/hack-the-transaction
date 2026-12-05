@@ -96,7 +96,7 @@ test('HTTP routes serve state, rounds, rule changes, reset, admin and the public
   const reset = await post('/api/arena/reset');
   assert.deepEqual(reset, { ...initial, obp: { ...initial.obp, publicBanks: ['sandbox.bank'] } });
 
-  const index = await readFile(new URL('../public/index.html', import.meta.url), 'utf8').catch((error) => {
+  const index = await readFile(new URL('../public/story/index.html', import.meta.url), 'utf8').catch((error) => {
     if (error.code !== 'ENOENT') throw error;
     return null;
   });
