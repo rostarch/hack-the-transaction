@@ -8,6 +8,7 @@ import { Casino } from './casino/index.js';
 import { CasinoError } from './casino/money.js';
 import { createDetector } from './detector/index.js';
 import { createJourney } from './journey/index.js';
+import { createPresenter } from './presenter/index.js';
 import { createScale } from './scale/index.js';
 import { renderReport } from './scale/report.js';
 import { stripeMode, runPaymentSample } from './payments/stripe.js';
@@ -191,7 +192,7 @@ export function createServer(options = {}) {
   const detector = createDetector(casino);
   const journey = createJourney(casino, detector);
   const scale = createScale();
-  let presenter = { act: 'floor', playerId: null };
+  const presenter = createPresenter(casino, journey);
   casino.holdPolicy = detector.holdPolicy;
   casino.suspicion = () => detector.snapshot().players;
   // The casino announces its initial roster during construction.
@@ -235,17 +236,16 @@ export function createServer(options = {}) {
           return response.end(report);
         }
         case 'GET /api/presenter':
-          return json(response, presenter);
+          return json(response, presenter.state());
         case 'POST /api/presenter': {
-          const { act, playerId = null } = await body(request);
-          if (!['floor', 'table', 'journey', 'scale'].includes(act) ||
-            (playerId !== null && (typeof playerId !== 'string' || !playerId.trim()))) {
-            throw new BadRequest('Invalid presenter act or player id');
-          }
-          presenter = { act, playerId };
-          casino.publish('presenter', null, presenter);
-          return json(response, presenter);
+          const state = presenter.jump(await body(request));
+          if (!state) throw new BadRequest('Invalid presenter index, step, act or player id');
+          return json(response, state);
         }
+        case 'POST /api/presenter/next':
+          return json(response, presenter.next());
+        case 'POST /api/presenter/prev':
+          return json(response, presenter.prev());
         case 'GET /join':
           return await staticFile('/join.html', response);
         case 'GET /api/stream':
@@ -265,8 +265,11 @@ export function createServer(options = {}) {
           return json(response, casino.action(bearer(request), await body(request)));
         case 'POST /api/cashout':
           return json(response, await casino.cashout(bearer(request), await body(request)));
-        case 'POST /api/reset':
-          return json(response, casino.reset(await body(request)));
+        case 'POST /api/reset': {
+          const result = casino.reset(await body(request));
+          presenter.reset();
+          return json(response, result);
+        }
         case 'POST /api/speed': {
           const { speed } = await body(request);
           return json(response, casino.setSpeed(speed));
