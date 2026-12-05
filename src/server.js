@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as payments from './payments/index.js';
 import { Casino } from './casino/index.js';
 import { CasinoError } from './casino/money.js';
+import { createDetector } from './detector/index.js';
 import { stripeMode, runPaymentSample } from './payments/stripe.js';
 import * as obp from './payments/obp.js';
 import { adapt, buildPaymentSample, DEFAULT_RULES, initialAttackerParams, runRound } from './engine/index.js';
@@ -184,6 +185,11 @@ export function createServer(options = {}) {
     const message = frame(event);
     for (const client of clients) write(client, message);
   });
+  const detector = createDetector(casino);
+  casino.holdPolicy = detector.holdPolicy;
+  casino.suspicion = () => detector.snapshot().players;
+  // The casino announces its initial roster during construction.
+  casino.publish('snapshot', null, casino.snapshot());
   const heartbeat = setInterval(() => {
     for (const client of clients) write(client, ': ping\n\n');
   }, 15000);
@@ -197,6 +203,8 @@ export function createServer(options = {}) {
       switch (route) {
         case 'GET /api/state':
           return json(response, casino.snapshot());
+        case 'GET /api/suspicion':
+          return json(response, detector.snapshot());
         case 'GET /api/stream':
           response.writeHead(200, {
             'Content-Type': 'text/event-stream; charset=utf-8',

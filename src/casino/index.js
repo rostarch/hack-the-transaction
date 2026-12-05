@@ -11,6 +11,11 @@ const tableNames = ['Salon Privé', 'Emerald', 'Monaco', 'Riviera', 'Onyx', 'Vel
 const depositCredit = new Set(['succeeded', 'simulated', 'requires_capture']);
 const cashoutDebit = new Set(['succeeded', 'simulated', 'held']);
 
+function payoutBankId(payout) {
+  if (payout === 'other_bank') return 'lumenneo01';
+  return payout?.bankId ?? 'houseedge01';
+}
+
 function validateConfig(seed, speed) {
   if (!Number.isSafeInteger(seed)) throw new CasinoError('bad_seed', 'Seed must be an integer');
   if (![1, 10, 50].includes(speed)) throw new CasinoError('bad_speed', 'Speed must be 1, 10, or 50');
@@ -107,8 +112,10 @@ export class Casino extends EventEmitter {
   }
 
   announceJoin(table, player) {
-    const { playerId, name, seat, avatar, balance } = player;
-    this.publish('player_join', table.id, { playerId, name, seat, avatar, balance: euro(balance) });
+    const { playerId, name, seat, avatar, balance, payout } = player;
+    this.publish('player_join', table.id, {
+      playerId, name, seat, avatar, balance: euro(balance), payoutBankId: payoutBankId(payout),
+    });
   }
 
   leave(table, player, reason) {
@@ -150,6 +157,7 @@ export class Casino extends EventEmitter {
     reserved.set(reservation, true);
     const player = this.newPlayer(table, seat, name.trim(), '#c9a96e', 'api');
     player.payout = payout;
+    player.email = email;
     try {
       const payment = await this.fund(table, player, cents, { card: card ?? 'pm_card_visa', email }, false);
       if (table.clock.closed) throw new CasinoError('session_reset', 'The game reset while joining', 409);
@@ -209,8 +217,10 @@ export class Casino extends EventEmitter {
     const { playerId, name, payout, kind } = player;
     player.cashoutPending = true;
     try {
+      const decision = this.holdPolicy?.(player);
       const payment = await this.payments.cashout({
         playerId, name, tableId: table.id, amountEur: euro(cents), payout,
+        ...(decision ? { hold: decision } : {}),
         ...(kind === 'sim' ? { sim: true } : {}),
       });
       const ok = cashoutDebit.has(payment.status);
@@ -225,6 +235,18 @@ export class Casino extends EventEmitter {
           else if (!player.balance) this.tokens.delete(player.token);
         }
         this.publish('payment', table.id, payment);
+      }
+      if (payment.status === 'held' && decision) {
+        try {
+          await this.payments.flag?.({ email: player.email, reason: decision.reason });
+        } catch {
+          // A flagging failure must not undo an accepted hold.
+        }
+        if (!table.clock.closed) {
+          this.publish('hold', table.id, {
+            playerId, name, tableId: table.id, amountEur: euro(cents), ...decision, payment,
+          });
+        }
       }
       return { ok, balance: euro(player.balance), payment };
     } finally {
@@ -242,10 +264,12 @@ export class Casino extends EventEmitter {
       playerId: player.playerId, name: player.name, tableId: player.tableId, seat: player.seat,
       balance: euro(player.balance), deposited: euro(player.deposited), cashedOut: euro(player.cashedOut),
       handsPlayed: player.handsPlayed, avatar: player.avatar, joinedT: player.joinedT,
+      payoutBankId: payoutBankId(player.payout),
     }));
     return {
       seed: this.seed, speed: this.speed, t: Math.floor(this.clock.now()),
       tables: this.tables.map((table) => table.snapshot()), players,
+      ...(this.suspicion ? { suspicion: this.suspicion() } : {}),
       totals: { ggr: euro(this.ggr), deposits: euro(this.deposits), cashouts: euro(this.cashouts),
         handsPlayed: this.handsPlayed, activePlayers: players.length },
     };
