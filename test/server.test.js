@@ -103,6 +103,11 @@ test('HTTP routes serve state, rounds, rule changes, reset, admin and the public
   const home = await request('/');
   assert.equal(home.status, index === null ? 404 : 200);
   assert.equal(await home.text(), index ?? 'Not found');
+
+  const lab = await request('/lab');
+  assert.equal(lab.status, 200);
+  assert.match(lab.headers.get('content-type'), /text\/html/);
+  assert.match(await lab.text(), /<h1>The Lab<\/h1>/);
 });
 
 test('live HTTP and SSE support session, betting, acting and reset', { timeout: 10000 }, async (t) => {

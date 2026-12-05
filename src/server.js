@@ -58,7 +58,7 @@ function validatePatch(patch) {
 }
 
 async function staticFile(path, response) {
-  const file = resolve(publicRoot, '.' + (path === '/' ? '/story/index.html' : path === '/floor' ? '/index.html' : path === '/table' ? '/table.html' : path));
+  const file = resolve(publicRoot, '.' + (path === '/' ? '/story/index.html' : path === '/floor' ? '/index.html' : path === '/table' ? '/table.html' : path === '/lab' ? '/lab/index.html' : path));
   if (file.startsWith(publicRoot + sep)) {
     try {
       const contents = await readFile(file);
