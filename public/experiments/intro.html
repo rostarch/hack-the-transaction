@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House Edge — Intro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,200..700;1,8..60,200..700&family=DM+Sans:opsz,wght@9..40,300..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --fg: #ededE8;
+    --dim: #a3a39d;
+    --faint: #3a3a38;
+    --amber: #f5a524;
+    --serif: "Source Serif 4", Georgia, serif;
+    --sans: "DM Sans", system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  .track { height: 600vh; }
+  .stage {
+    position: fixed; inset: 0; overflow: hidden;
+    background-image: radial-gradient(circle, rgba(237,237,232,0.06) 1px, transparent 1.2px);
+    background-size: 24px 24px;
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* keeps the copy readable over the photo; fades out with the photo */
+  .scrim {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(6,8,14,0.72) 0%, rgba(6,8,14,0.35) 38%, rgba(6,8,14,0) 62%),
+                linear-gradient(0deg, rgba(6,8,14,0.55) 0%, rgba(6,8,14,0) 35%);
+  }
+
+  .table-layer { position: fixed; z-index: 1; opacity: 0; pointer-events: none; }
+  .chrome {
+    position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center;
+    padding: 28px clamp(20px, 5vw, 72px); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--dim); pointer-events: none; z-index: 3;
+  }
+  .chrome b { color: var(--fg); font-weight: 500; }
+  .progress { position: fixed; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); bottom: 28px; height: 1px; background: rgba(237,237,232,0.18); z-index: 3; }
+  .progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--fg); }
+
+  .copy {
+    position: fixed; left: clamp(20px, 7vw, 112px); bottom: clamp(64px, 14vh, 160px); max-width: 640px;
+    opacity: 0; transform: translateY(12px); transition: opacity 400ms ease-out, transform 400ms ease-out;
+    pointer-events: none; z-index: 2; text-shadow: 0 1px 24px rgba(0,0,0,0.35);
+  }
+  .copy.on { opacity: 1; transform: none; pointer-events: auto; }
+  .copy.right { left: auto; right: clamp(20px, 7vw, 112px); max-width: 460px; }
+  .label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin: 0 0 18px; }
+  h1 { font-family: var(--serif); font-weight: 300; font-size: clamp(64px, 11vw, 176px); line-height: 0.9; letter-spacing: -0.03em; margin: 0; }
+  h2 { font-family: var(--serif); font-weight: 300; font-size: clamp(36px, 4.6vw, 64px); line-height: 1.02; letter-spacing: -0.02em; margin: 0; }
+  h1 em, h2 em { font-style: italic; color: #c9c9c2; }
+  .sub { font-size: 17px; line-height: 1.55; color: #d4d4ce; margin: 22px 0 0; max-width: 460px; font-weight: 300; }
+  .hint { display: flex; gap: 10px; align-items: center; margin-top: 36px; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+  kbd { font-family: var(--mono); font-size: 10px; color: var(--fg); border: 1px solid rgba(237,237,232,0.3); border-bottom-width: 2px; border-radius: 4px; padding: 2px 6px; }
+  .cta {
+    display: inline-flex; gap: 14px; align-items: center; margin-top: 32px; color: var(--fg); text-decoration: none;
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+    border-top: 1px solid var(--fg); padding-top: 14px; min-height: 44px;
+  }
+  .cta:hover { color: var(--amber); border-color: var(--amber); }
+  .cta:focus-visible { outline: 1px solid var(--fg); outline-offset: 6px; }
+  @media (max-width: 640px) { .copy.right { left: 20px; right: 20px; } .sub { font-size: 15px; } }
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true"><canvas id="c"></canvas><div class="scrim" id="scrim"></div><div class="scrim" id="tableScrim" style="opacity:0"></div></div>
+
+<!-- Inside scene overlay: put cards, chips, labels here. 0–100% coordinates over the table photo. -->
+<div class="table-layer" id="tableLayer"></div>
+
+<header class="chrome">
+  <span><b>House Edge</b> &nbsp;/&nbsp; Risk desk</span>
+  <span>Casino floor · 03:14</span>
+</header>
+
+<section class="copy" data-from="0" data-to="0.12">
+  <p class="label">Night shift · Heavy snowfall</p>
+  <h1>House<br><em>Edge</em></h1>
+  <p class="sub">The house always wins in the long run. Bots don't play the long run.</p>
+  <p class="hint"><kbd>Scroll</kbd> or <kbd>Space</kbd> to begin</p>
+</section>
+
+<section class="copy" data-from="0.18" data-to="0.44">
+  <p class="label">01 · The weather changes</p>
+  <h2>Somewhere in the snow,<br><em>a machine is counting.</em></h2>
+  <p class="sub">Algorithmic players bet big only when the odds tilt their way, take the short-run edge, and cash out before the maths catches up.</p>
+</section>
+
+<section class="copy right" data-from="0.54" data-to="0.8">
+  <p class="label">02 · The pull</p>
+  <h2>Every signal points<br><em>to one seat.</em></h2>
+  <p class="sub">Even bets. Metronome decisions. A bet that jumps the moment the deck runs hot.</p>
+</section>
+
+<section class="copy" data-from="0.9" data-to="1.01">
+  <p class="label">03 · The floor</p>
+  <h2>We see him<br><em>before the cash-out clears.</em></h2>
+  <a class="cta" href="/">Enter the floor <span aria-hidden="true">→</span></a>
+</section>
+
+<div class="progress" aria-hidden="true"><i id="bar"></i></div>
+<div class="track"></div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const bar = document.getElementById('bar');
+  const scrim = document.getElementById('scrim');
+  const copies = [...document.querySelectorAll('.copy')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const FG = '237,237,232';
+
+  const photo = new Image();
+  photo.src = 'assets/casino-snow.png';
+  const table = new Image();
+  table.src = 'assets/poker-table.png';
+  table.onload = () => buildPlate();
+  const tableLayer = document.getElementById('tableLayer');
+  const tableScrim = document.getElementById('tableScrim');
+
+  let W = 0, H = 0, DPR = 1, sharp = null, blurred = null, tiles = [], tile = 10, snow = [];
+  let lastIo = '', target = 0, prog = 0, last = performance.now(), t = 0, ready = false;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smooth = (a, b, v) => { const x = clamp((v - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+
+  // the photo, drawn "cover" into a canvas of the viewport's size
+  function coverCanvas(filter) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+    const g = c.getContext('2d');
+    const s = Math.max(c.width / photo.width, c.height / photo.height);
+    const w = photo.width * s, h = photo.height * s;
+    if (filter) g.filter = filter;
+    g.drawImage(photo, (c.width - w) / 2, (c.height - h) / 2, w, h);
+    return c;
+  }
+
+  function layout() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    const n = reduce ? 300 : Math.round(clamp(W * H / 1000, 600, 1600));
+    snow = Array.from({ length: n }, () => spawn(true));
+    buildPlate();
+    if (!photo.complete || !photo.naturalWidth) return;
+
+    sharp = coverCanvas('');
+    blurred = coverCanvas(`blur(${8 * DPR}px) saturate(0.6) brightness(1.15)`);
+
+    // cut the picture into tiles: they are what blows away in the storm
+    tiles = [];
+    tile = Math.max(9, Math.round(Math.sqrt(W * H / 8000)));
+    let data = null;
+    try {
+      const small = document.createElement('canvas');
+      small.width = Math.ceil(W / tile); small.height = Math.ceil(H / tile);
+      const g = small.getContext('2d');
+      g.drawImage(blurred, 0, 0, small.width, small.height);
+      data = g.getImageData(0, 0, small.width, small.height).data;
+      for (let j = 0; j < small.height; j++) {
+        for (let i = 0; i < small.width; i++) {
+          const k = (j * small.width + i) * 4;
+          const x = i * tile, y = j * tile;
+          tiles.push({
+            hx: x, hy: y, x, y, vx: 0, vy: 0, z: 0.5 + Math.random() * 0.5,
+            // the left side goes first: the wind comes from the left
+            th: 0.62 * (x / W) + 0.38 * Math.random(), on: false, age: 0,
+            c: `rgb(${data[k]},${data[k + 1]},${data[k + 2]})`,
+          });
+        }
+      }
+    } catch (e) {
+      tiles = []; // opened from file://: no pixel access, the photo just fades
+    }
+    ready = true;
+    buildPlate();
+  }
+
+  function spawn(anywhere) {
+    const z = 0.15 + Math.random() ** 1.6 * 0.85;
+    return { x: Math.random() * W, y: anywhere ? Math.random() * H : -10, vx: 0, vy: 30 + 60 * z, z, ph: Math.random() * 6.28 };
+  }
+
+  function step(p, dt, k, free) {
+    const cx = W * 0.52, cy = H * 0.46;
+    const dx = p.x - cx, dy = p.y - cy;
+    const r = Math.hypot(dx, dy) + 1;
+    let tx = Math.sin(t * 0.7 + p.ph) * 14 * p.z, ty = 28 + 70 * p.z;
+    const gust = 0.75 + 0.25 * Math.sin(t * 1.3 + (p.ph || p.hx * 0.01) * 0.3);
+    tx += k.storm * (380 + 900 * p.z) * gust;
+    ty += k.storm * 120 * p.z * Math.sin(t * 2 + (p.ph || p.hy * 0.01));
+    if (k.vortex > 0) {
+      const spin = (520 + 900 * p.z) * (220 / (r * 0.6 + 120));
+      const pull = 160 + r * 0.25;
+      tx = tx * (1 - k.vortex) + ((-dy / r) * spin - (dx / r) * pull) * k.vortex;
+      ty = ty * (1 - k.vortex) + ((dx / r) * spin - (dy / r) * pull) * k.vortex;
+    }
+    const ease = Math.min(1, dt * (free ? 2.2 : 1.6));
+    p.vx += (tx - p.vx) * ease;
+    p.vy += (ty - p.vy) * ease;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (free) {
+      if (k.vortex > 0.3 && r < 14) { const a = Math.random() * 6.28, R = Math.hypot(W, H) * 0.55; p.x = cx + Math.cos(a) * R; p.y = cy + Math.sin(a) * R; p.vx = p.vy = 0; }
+      if (p.y > H + 12) { p.y = -10; p.x = Math.random() * W; }
+      if (p.y < -40 && k.vortex < 0.3) p.y = H + 10;
+      if (p.x > W + 20) p.x = -20;
+      if (p.x < -40) p.x = W + 20;
+    }
+  }
+
+  function drawPhoto(img, a, zoom) {
+    if (!img || a <= 0.01) return;
+    const w = W * zoom, h = H * zoom;
+    ctx.globalAlpha = a;
+    ctx.drawImage(img, (W - w) / 2, (H - h) * 0.6, w, h);
+    ctx.globalAlpha = 1;
+  }
+
+  // inside: the table is pre-rendered once into a viewport-sized plate, so the
+  // iris animation is just one cheap scaled blit per frame (no PNG rescale, no particles)
+  let plate = null, plateBg = '#05290f';
+  function buildPlate() {
+    if (!table.naturalWidth || !W) return;
+    try {
+      const probe = document.createElement('canvas'); probe.width = probe.height = 4;
+      const pg = probe.getContext('2d'); pg.drawImage(table, 24, 24, 8, 8, 0, 0, 4, 4);
+      const d = pg.getImageData(0, 0, 1, 1).data; plateBg = `rgb(${d[0]},${d[1]},${d[2]})`;
+    } catch (e) { /* file:// — keep the default */ }
+    plate = document.createElement('canvas');
+    plate.width = Math.round(W * DPR); plate.height = Math.round(H * DPR);
+    const g = plate.getContext('2d');
+    g.fillStyle = plateBg; g.fillRect(0, 0, plate.width, plate.height);
+    const s = Math.min(W / table.width, H / table.height);
+    const w = table.width * s, h = table.height * s, x = (W - w) / 2, y = (H - h) / 2;
+    g.imageSmoothingQuality = 'high';
+    const e = 4; // trim the thin grey border baked into the image
+    g.drawImage(table, e, e, table.width - 2 * e, table.height - 2 * e, x * DPR, y * DPR, w * DPR, h * DPR);
+    // the overlay layer sits exactly on the picture: 0–100% = the table image
+    Object.assign(tableLayer.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  }
+
+  function drawTable(a) {
+    if (a <= 0 || !plate) return;
+    const cx = W * 0.52, cy = H * 0.46;
+    const R = Math.hypot(W, H) * 0.62 * a;
+    const zoom = 1 + 0.14 * (1 - a);
+    const w = W * zoom, h = H * zoom;
+    ctx.save();
+    if (a < 1) { ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, R), 0, Math.PI * 2); ctx.clip(); }
+    ctx.drawImage(plate, cx - cx * zoom, cy - cy * zoom, w, h);
+    ctx.restore();
+    if (a < 1) {
+      ctx.strokeStyle = `rgba(${FG},${0.5 * (1 - a)})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    prog += (target - prog) * Math.min(1, dt * 4);
+    bar.style.width = (prog * 100).toFixed(2) + '%';
+    for (const el of copies) el.classList.toggle('on', prog >= +el.dataset.from && prog < +el.dataset.to);
+
+    const k = {
+      storm: smooth(0.1, 0.4, prog) * (1 - smooth(0.55, 0.68, prog)),
+      vortex: smooth(0.5, 0.72, prog),
+    };
+    if (reduce) k.storm *= 0.3;
+    const dissolve = smooth(0.32, 0.6, prog);
+    const collapse = smooth(0.82, 0.9, prog);
+    const inside = smooth(0.9, 0.985, prog);
+    const photoA = 1 - smooth(0.34, 0.62, prog);
+
+    ctx.clearRect(0, 0, W, H);
+
+    // the photo: slow push-in, then blurred and whited out by the storm
+    const zoom = 1.02 + 0.06 * smooth(0, 0.4, prog) + 0.004 * Math.sin(t * 0.25);
+    drawPhoto(blurred, photoA, zoom);
+    drawPhoto(sharp, photoA * (1 - smooth(0.08, 0.34, prog)), zoom);
+    if (k.storm > 0 && photoA > 0) { ctx.fillStyle = `rgba(210,218,232,${0.22 * k.storm * photoA})`; ctx.fillRect(0, 0, W, H); }
+    scrim.style.opacity = (1 - smooth(0.3, 0.45, prog)).toFixed(3);
+
+    const cx = W * 0.52, cy = H * 0.46, sq = 1 - collapse * 0.97, fadeOut = 1 - collapse;
+    const X = (x) => cx + (x - cx) * sq, Y = (y) => cy + (y - cy) * sq;
+
+    // the picture tears into tiles that the storm carries away
+    if (tiles.length && prog > 0.3 && fadeOut > 0.02) {
+      ctx.globalAlpha = fadeOut;
+      for (const p of tiles) {
+        if (!p.on && dissolve > p.th) { p.on = true; p.age = 0; p.x = p.hx + (p.hx - W / 2) * (zoom - 1); p.y = p.hy + (p.hy - H * 0.6) * (zoom - 1); p.vx = 60 + Math.random() * 80; p.vy = -30 + Math.random() * 40; }
+        if (!p.on || p.age > 2.4) { if (p.on) p.age += dt; continue; }
+        {
+          p.age += dt;
+          step(p, dt, { storm: Math.max(k.storm, 0.7 * (1 - k.vortex)), vortex: k.vortex }, false);
+          var size = Math.max(1.4, tile * 0.8 * (1 - p.age * 1.2));
+        }
+        // tiles still at home follow the photo's push-in so the hand-off is seamless
+        const hx = p.x;
+        const hy = p.y;
+        ctx.fillStyle = p.c;
+        ctx.fillRect(X(hx), Y(hy), size * sq + 0.3, size * sq + 0.3);
+      }
+      ctx.globalAlpha = 1;
+    } else if (prog < 0.28) {
+      for (const p of tiles) if (p.on) { p.on = false; p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; }
+    }
+
+    // snow on top of everything
+    const streak = Math.max(k.storm, k.vortex * 0.8);
+    ctx.lineCap = 'round';
+    if (fadeOut > 0.02) for (const p of snow) {
+      step(p, dt, k, true);
+      const a = (0.35 + 0.6 * p.z) * fadeOut;
+      if (a < 0.01) continue;
+      const size = 0.7 + p.z * 2.3;
+      if (streak > 0.15) {
+        const len = 0.018 + streak * 0.03;
+        ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = size;
+        ctx.beginPath(); ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x - p.vx * len), Y(p.y - p.vy * len)); ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(255,255,255,${a})`;
+        ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), size, 0, 6.283); ctx.fill();
+      }
+    }
+
+    if (k.vortex > 0.2 && collapse < 1) {
+      ctx.strokeStyle = `rgba(${FG},${0.12 * k.vortex * fadeOut})`; ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, (40 + i * 46) * sq, t * (0.6 + i * 0.2), t * (0.6 + i * 0.2) + 4.2); ctx.stroke(); }
+    }
+
+    drawTable(inside);
+    const io = inside.toFixed(2);
+    if (io !== lastIo) { tableLayer.style.opacity = io; tableScrim.style.opacity = io; lastIo = io; }
+
+    requestAnimationFrame(frame);
+  }
+
+  function onScroll() {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    target = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+  }
+
+  // presenter keys: Space / arrows jump between chapters
+  const stops = [0, 0.3, 0.66, 1];
+  addEventListener('keydown', (e) => {
+    if (!['Space', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(e.code)) return;
+    e.preventDefault();
+    const fwd = !['ArrowUp', 'ArrowLeft'].includes(e.code) && !e.shiftKey;
+    const next = fwd ? stops.find((s) => s > target + 0.01) ?? 1 : [...stops].reverse().find((s) => s < target - 0.01) ?? 0;
+    scrollTo({ top: next * (document.documentElement.scrollHeight - innerHeight), behavior: 'smooth' });
+  });
+
+  addEventListener('resize', () => { layout(); onScroll(); });
+  addEventListener('scroll', onScroll, { passive: true });
+  photo.onload = () => { layout(); onScroll(); };
+  layout(); onScroll();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
