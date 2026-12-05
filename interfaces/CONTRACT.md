@@ -107,3 +107,26 @@ Payments module API (ORCH implements; server just calls): `import * as payments 
 - `payments.status() → object` (for /admin/payments). `payments.reset()` on game reset.
 - Server passes `{sim:true}` for crowd players; payments may batch/throttle/simulate those (they still return a Payment).
 Never throws; Stripe off ⇒ status "simulated".
+
+## v2.1 — Detector + suspicion (chunk 3)
+Detector (`src/detector/**`, C3D) subscribes to the casino event bus only (never `/admin/truth`, never `kind`), and
+publishes on the same stream. Casino knows what a real casino knows: dealt cards, bets, decisions + thinkMs, payments,
+and each player's registered payout bank → `player_join.data.payoutBankId` (new field; "houseedge01" same bank as card,
+"lumenneo01" for other_bank) and snapshot `players[].payoutBankId`.
+
+New events:
+| type | data |
+|---|---|
+| `suspicion` | `{playerId, name, tableId, seat, score:0..100, level:"calm"\|"watch"\|"review"\|"hold", hands, reasons:[{id, label, detail, strength:0..1}], history:[score...last 40]}` emitted after each `settle` for players at that table whose score moved ≥1 or level changed (and on payment events for that player) |
+| `alert` | `{playerId, name, tableId, from, to:level, score, hands, headline}` when a player's level goes up, e.g. headline "marco_92 moved to REVIEW: bets big only when the deck favours him" |
+| `hold` | `{playerId, name, tableId, amountEur, risk, reason, payment}` when a cash-out is held |
+Levels: calm <40, watch 40–69, review 70–84, hold ≥85. Reason ids and plain labels:
+- `bet_count` "Bets big only when the deck favours him" (corr. of bet units vs detector's own Hi-Lo true count)
+- `accuracy` "Plays like a textbook: 99% perfect" (vs crowd median, e.g. "typical player 88%")
+- `timing` "Reacts like a metronome" (think-time spread vs crowd)
+- `deposit` "Large first deposit on a brand-new account"
+- `payout_bank` "Cashes out to a different bank than he paid from"
+Evidence is weighted by sample size (n/(n+k)), so scores rise gradually; with <15 hands nothing exceeds watch.
+`GET /api/suspicion` → `{players:{[playerId]: <suspicion data>}, alerts:[last 30 alert data], holds:[...]}`; snapshot also gets `suspicion` (same players map).
+Cash-out policy: when a player at level `hold` cashes out, casino calls `payments.cashout({..., hold:{reason, risk}})`
+(status "held": balance debited, money not released) and `payments.flag({email, reason})`, then emits `hold`.
