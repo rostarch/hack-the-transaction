@@ -72,6 +72,7 @@ function show(v) {
 }
 const route = () => show(location.hash === '#journey' ? 'journey' : 'table');
 addEventListener('hashchange', route);
+setInterval(() => { const n = pickPlayer(); if (n !== pid && !new URLSearchParams(location.search).get('player') && Object.values(S.players).some((p) => p.name === 'marco_92')) route(); }, 1000);
 addEventListener('keydown', (e) => { if (e.key === '1') location.hash = 'table'; if (e.key === '2') location.hash = 'journey'; });
 window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message)));
 await boot(); route();

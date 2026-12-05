@@ -67,14 +67,14 @@ export function mountJourney(host, { playerId, onClose } = {}) {
     const xOf = (h) => padL + (h / maxHand) * (W - padL - padR);
     // label rows (greedy, earliest nearest the chart)
     const labels = steps.filter((s) => s.kind === 'deposit' || s.kind === 'signal' || s.kind === 'cashout');
-    const rowEnd = [], LW = 210, GAP = 14;
+    const rowEnd = [], LW = 224, GAP = 14;
     labels.forEach((s) => {
       const x = xOf(s.hand), right = x + LW > W - 8;
       const l = right ? x - LW : x; let r = 0;
       while (rowEnd[r] !== undefined && rowEnd[r] > l - GAP) r++;
       rowEnd[r] = l + LW; s._r = r; s._right = right; s._x = x;
     });
-    const rows = Math.max(rowEnd.length, 1), RH = 84, labH = rows * RH + 16, chH = 270, axH = 40, H = labH + chH + axH;
+    const rows = Math.max(rowEnd.length, 1), RH = 100, labH = rows * RH + 16, chH = 250, axH = 40, H = labH + chH + axH;
     stage.style.height = H + 'px';
     const yT = labH + 10, yB = labH + chH - 10, yOf = (s) => yB - (s / 100) * (yB - yT);
 

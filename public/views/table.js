@@ -83,12 +83,12 @@ function planSvg(tbl, seat, lvl, seen, nowKeys) {
       g += `<circle cx="${x}" cy="${y}" r="11" fill="#0a0a0a" stroke="${col}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="4" fill="${col}"/>`;
       g += `<text x="${x}" y="${y + 28}" font-size="12" font-weight="500" text-anchor="middle" fill="#ededed">${esc(s.name)}</text>`;
       g += `<text class="t-cap" x="${x}" y="${y + 42}" text-anchor="middle">Seat ${k + 1}</text>`;
-      g += `<path id="lead" d="M${x} ${y - 11}L${cx + 160} ${top + 300}" stroke="${col}" stroke-opacity=".5" fill="none" stroke-dasharray="1 3"/>`;
+      g += `<path id="lead" d="M${x} ${y - 11}L${cx + 70} ${top + 270}" stroke="${col}" stroke-opacity=".5" fill="none" stroke-dasharray="1 3"/>`;
     }
   }
   // focused player's hand(s)
   const hands = seat?.hands || [];
-  const hy = top + 232;
+  const hy = top + 196;
   if (!hands.length || !hands.some((h) => h.cards?.length)) {
     g += `<text class="t-cap" x="${cx}" y="${hy + 52}" text-anchor="middle">${esc(seat ? (tbl?.phase === 'betting' ? 'Placing bet' : 'Waiting for cards') : 'Not seated at this table')}</text>`;
   } else {
@@ -100,8 +100,8 @@ function planSvg(tbl, seat, lvl, seen, nowKeys) {
     });
   }
   const bet = hands.reduce((a, h) => a + (h.bet || 0), 0);
-  if (bet) g += `<g transform="translate(${cx} ${hy + 168})"><circle r="19" fill="none" stroke="${col}" stroke-width="1.2"/><circle r="14" fill="none" stroke="rgba(255,255,255,.2)" stroke-dasharray="2 3"/>
-    <text y="4" font-size="12" font-weight="500" text-anchor="middle" fill="#ededed">${bet}</text></g><text class="t-cap" x="${cx + 30}" y="${hy + 172}">Bet</text>`;
+  if (bet) g += `<g transform="translate(${cx - 190} ${hy + 48})"><circle r="22" fill="none" stroke="${col}" stroke-width="1.2"/><circle r="17" fill="none" stroke="rgba(255,255,255,.2)" stroke-dasharray="2 3"/>
+    <text y="4" font-size="13" font-weight="500" text-anchor="middle" fill="#ededed">${bet}</text><text class="t-cap" y="38" text-anchor="middle">Bet</text></g>`;
   g += `<text class="t-cap" x="28" y="540">${esc(tbl?.roundId || '')} · ${esc(tbl?.phase || '')}</text>`;
   void fx; void fy; void nowKeys;
   return `<svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet">${g}</svg>`;
@@ -132,7 +132,7 @@ function betChart(hist) {
   g += `<line x1="0" x2="${W}" y1="${ty(2)}" y2="${ty(2)}" stroke="rgba(232,163,61,.5)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`;
   g += `<path d="${line}" fill="none" stroke="#9a9a9a" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg>
-    <span class="lab" style="top:0;left:0;color:#9a9a9a">Deck heat ↑</span><span class="lab" style="bottom:0;left:0;mix-blend-mode:difference">Bet size ↑</span>`;
+    <span class="lab" style="top:0;left:0;color:#9a9a9a">Deck heat ↑</span><span class="lab" style="top:42px;left:0">Bet size ↑</span>`;
 }
 
 export function mountTable(host, { playerId, getState, onClose } = {}) {
