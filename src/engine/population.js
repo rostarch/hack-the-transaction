@@ -46,6 +46,7 @@ export function population(round, generation, params) {
       let transfer = 0;
       let partnerShare = 0;
       let differentBank = false;
+      let depositRemainder = 0;
 
       switch (kind) {
         case 'whale':
@@ -99,7 +100,8 @@ export function population(round, generation, params) {
           balanceEur = int(100, 450);
           monthlyIncomeEur = int(250, 450);
           differentBank = settings.differentBank;
-          loss = cashout * accountCount + total % accountCount;
+          depositRemainder = total % accountCount;
+          loss = cashout * accountCount + depositRemainder;
           break;
         }
       }
@@ -109,12 +111,13 @@ export function population(round, generation, params) {
         const cardFingerprint = kind === 'bonus_abuser' ? id : accountId;
         const deviceId = kind === 'honest' && i < 8 ? 'family-' + Math.floor(i / 3)
           : kind === 'bonus_abuser' && settings.sharedDevice ? id : accountId;
+        const extraCent = Number(j < depositRemainder);
         return {
           accountId, cardFingerprint, deviceId, ageHours, balanceEur, monthlyIncomeEur,
           depositBank: accountId, bankAccount: differentBank ? accountId + '-destination' : accountId,
-          deposit: kind === 'launderer' ? deposit + Number(j < loss - cashout * accountCount) : deposit,
+          deposit: deposit + extraCent,
           bonus, wager, cashout: kind === 'chip_dumper' ? (j ? transfer : 0)
-            : cashout + Number(kind === 'launderer' && j < loss - cashout * accountCount),
+            : cashout + extraCent,
           transfer: j === 0 ? transfer : 0, partner: id + '-2', gameLoss: j === 0 && kind === 'chip_dumper' ? deposit : 0,
         };
       });

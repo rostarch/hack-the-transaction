@@ -23,7 +23,10 @@ function tree(rows, depth, rand) {
     return { column, min: Math.min(...values), max: Math.max(...values) };
   }).filter(({ min, max }) => min < max);
   if (!ranges.length) return { size: rows.length };
-  const { column, min, max } = ranges[Math.floor(rand() * ranges.length)];
+  // Weight deposit activity because probing is the rarest pattern in the training mix.
+  const depositRanges = ranges.filter(({ column }) => column === 2 || column === 3);
+  const candidates = [...ranges, ...depositRanges, ...depositRanges, ...depositRanges];
+  const { column, min, max } = candidates[Math.floor(rand() * candidates.length)];
   const split = min + (max - min) * Math.max(Number.EPSILON, rand());
   return {
     column, split,

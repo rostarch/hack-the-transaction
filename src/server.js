@@ -1,0 +1,183 @@
+import './env.js';
+import { createServer as createHttpServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stripeMode, runPaymentSample } from './payments/stripe.js';
+import * as obp from './payments/obp.js';
+import { adapt, buildPaymentSample, DEFAULT_RULES, initialAttackerParams, runRound } from './engine/index.js';
+
+const publicRoot = fileURLToPath(new URL('../public', import.meta.url));
+const contentTypes = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+
+class BadRequest extends Error {}
+
+function json(response, value, status = 200) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(value));
+}
+
+async function body(request) {
+  let raw = '';
+  request.setEncoding('utf8');
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    raw += chunk;
+    if (Buffer.byteLength(raw) > 16384) {
+      request.resume();
+      throw new BadRequest('Request body is too large');
+    }
+  }
+  try {
+    const value = raw ? JSON.parse(raw) : {};
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch {
+    // All invalid JSON bodies use the same response.
+  }
+  throw new BadRequest('Expected a JSON object');
+}
+
+function validatePatch(patch) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new BadRequest('Expected a rules patch');
+  for (const [key, value] of Object.entries(patch)) {
+    if (!Object.hasOwn(DEFAULT_RULES, key)) throw new BadRequest('Unknown rule');
+    if (key === 'graphCheck' && typeof value === 'boolean') continue;
+    if (key !== 'graphCheck' && Number.isFinite(value) && value >= 0
+      && value <= Number.MAX_SAFE_INTEGER / 100 && (key !== 'anomalyThreshold' || value <= 1)) continue;
+    throw new BadRequest('Invalid rule value');
+  }
+  return patch;
+}
+
+async function staticFile(path, response) {
+  const file = resolve(publicRoot, '.' + (path === '/' ? '/index.html' : path));
+  if (file.startsWith(publicRoot + sep)) {
+    try {
+      const contents = await readFile(file);
+      response.writeHead(200, {
+        'Content-Type': contentTypes[extname(file)] ?? 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return response.end(contents);
+    } catch (error) {
+      if (!['ENOENT', 'EISDIR', 'ENOTDIR'].includes(error.code)) throw error;
+    }
+  }
+  response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  response.end('Not found');
+}
+
+function initialState() {
+  return { rules: { ...DEFAULT_RULES }, round: 0, generation: 0,
+    attackerParams: initialAttackerParams(), last: null, rulesChangedSinceLastRound: false };
+}
+
+export function createServer({ bank = obp, payments = runPaymentSample, mode = stripeMode } = {}) {
+  let state = initialState();
+  let banks = [];
+  let banksRequest;
+  let queue = Promise.resolve();
+  function serialize(operation) {
+    const pending = queue.then(operation);
+    queue = pending.catch(() => {});
+    return pending;
+  }
+  function stateSnapshot() {
+    const { backend, label } = bank.obpStatus();
+    const { round, generation, rules, last } = state;
+    banksRequest ??= Promise.resolve().then(() => bank.publicBanks())
+      .then((list) => { banks = list; }).catch(() => {});
+    return { round, generation, rules, defaultRules: DEFAULT_RULES,
+      obp: { backend, label, publicBanks: banks }, stripe: { mode: mode() }, last };
+  }
+
+  return createHttpServer(async (request, response) => {
+    try {
+      const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+      switch (request.method + ' ' + path) {
+        case 'GET /api/state':
+          return json(response, stateSnapshot());
+        case 'GET /admin/obp': {
+          const { backend, label, entitlements } = await serialize(() => bank.initObp());
+          return json(response, { backend, label, entitlements });
+        }
+        case 'POST /api/reset':
+          return await serialize(() => {
+            state = initialState();
+            json(response, stateSnapshot());
+          });
+        case 'POST /api/rules': {
+          const input = await body(request);
+          return await serialize(() => {
+            let patch;
+            if (Object.hasOwn(input, 'suggestionId')) {
+              const suggestion = state.last?.suggestions.find((entry) => entry.id === input.suggestionId);
+              if (!suggestion) throw new BadRequest('Unknown suggestion id');
+              patch = { [suggestion.ruleKey]: suggestion.to };
+            } else {
+              patch = validatePatch(input.patch);
+            }
+            if (Object.keys(patch).some((key) => patch[key] !== state.rules[key])) {
+              state.rules = { ...state.rules, ...patch };
+              state.rulesChangedSinceLastRound = true;
+            }
+            json(response, { rules: state.rules });
+          });
+        }
+        case 'POST /api/round': {
+          const input = await body(request);
+          if (Object.hasOwn(input, 'stripe') && typeof input.stripe !== 'boolean') {
+            throw new BadRequest('Expected stripe to be a boolean');
+          }
+          return await serialize(async () => {
+            const { last, rules, rulesChangedSinceLastRound } = state;
+            const round = state.round + 1;
+            const generation = state.generation + Number(rulesChangedSinceLastRound);
+            const { attackerParams, adaptations } = rulesChangedSinceLastRound
+              ? adapt(state.attackerParams, last, rules)
+              : { attackerParams: state.attackerParams, adaptations: [] };
+            const { result } = await runRound({ round, generation, rules, attackerParams, obp: bank });
+            result.adaptations = adaptations;
+            result.payments = input.stripe === false ? [] : await payments(buildPaymentSample(result));
+            state = { rules, round, generation, attackerParams, last: result, rulesChangedSinceLastRound: false };
+            json(response, result);
+          });
+        }
+        default:
+          if (request.method === 'GET' && !path.startsWith('/api/') && !path.startsWith('/admin/')) {
+            return await staticFile(path, response);
+          }
+          return json(response, { error: 'Unknown route' }, 400);
+      }
+    } catch (error) {
+      if (error instanceof BadRequest || error instanceof URIError) {
+        return json(response, { error: error instanceof BadRequest ? error.message : 'Invalid path' }, 400);
+      }
+      return json(response, { error: 'Internal server error' }, 500);
+    }
+  });
+}
+
+export async function start(port = Number(process.env.PORT || 3000)) {
+  let timeout;
+  try {
+    await Promise.race([obp.initObp(), new Promise((resolve) => { timeout = setTimeout(resolve, 5900); })]);
+  } finally {
+    clearTimeout(timeout);
+  }
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+  const { label } = obp.obpStatus();
+  console.log(`House Edge on http://localhost:${server.address().port}  stripe=${stripeMode()} obp=${label}`);
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await start();
+}
