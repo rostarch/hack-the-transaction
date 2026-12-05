@@ -70,6 +70,7 @@ function apply(e) {
     case 'player_leave': if (!t) return; if (t.seats[d.seat]?.playerId === d.playerId) t.seats[d.seat] = null; delete S.bal[d.playerId]; break;
     case 'suspicion': S.susp[d.playerId] = d; dirty.panel = dirty.kpi = dirty.focus = true; if (tid || d.tableId) dirty.tables.add(tid || d.tableId); kick(); return;
     case 'alert': S.alerts.unshift({ ...d, t: e.t }); S.alerts.length = Math.min(S.alerts.length, 30); dirty.panel = true; kick(); return;
+    case 'payment': cage(d); return;
     case 'hold': S.holds.unshift({ ...d, t: e.t }); dirty.panel = dirty.kpi = true; kick(); return;
     default: return;
   }
@@ -188,7 +189,7 @@ function ensureTables() {
 }
 function fit() {
   const room = $('room'); if (!room.children.length) return;
-  const cw = room.clientWidth / 3 - 8, ch = room.clientHeight / 2 - 8, s = Math.min(cw / W, ch / H);
+  const cw = room.clientWidth / 3 - 6, ch = room.clientHeight / 2 - 4, s = Math.min(cw / W, ch / H);
   for (const cell of room.children) { cell.style.width = W * s + 'px'; cell.style.height = H * s + 'px'; cell.firstChild.style.transform = `scale(${s})`; }
   if (S.focus) fitFocus();
 }
@@ -315,3 +316,30 @@ async function pollTotals() { try { const sn = await (await fetch('/api/state'))
   es.onmessage = (m) => { try { apply(JSON.parse(m.data)); } catch {} };
   setInterval(pollTotals, 2500);
 })();
+
+// ---- The Cage: every real money movement (Stripe test PaymentIntents + OBP sandbox transactions) ----
+const CAGE = [];
+const BANKS = { houseedge01: 'House Edge Bank', lumenneo01: 'Lumen Neobank (LT)' };
+function cage(p) {
+  const real = p.stripe || p.obp;
+  if (!real && CAGE.some((x) => x.stripe || x.obp)) return; // once real money flows, hide simulated crowd rows
+  CAGE.unshift(p); CAGE.length = Math.min(CAGE.length, 12);
+  const el = document.getElementById('cage'); if (!el) return;
+  const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  el.innerHTML = CAGE.slice(0, 5).map((x) => {
+    const pl = (S.players && S.players[x.playerId]) || {}; const name = pl.name || x.playerId.replace(/^p_/, '');
+    const out = x.kind === 'cashout'; const tags = [];
+    if (x.stripe) tags.push(`<a class="tag ${x.status === 'held' ? 'held' : 'ok'}" href="${esc(x.stripe.dashboardUrl)}" target="_blank" rel="noopener">Stripe · ${x.status === 'held' ? 'authorised, not captured' : esc(x.status)} ↗</a>`);
+    else tags.push(`<span class="tag">${x.status === 'held' ? 'held' : 'ledger · simulated'}</span>`);
+    if (x.obp) {
+      const from = BANKS[x.obp.bankId] || x.obp.bankId, to = x.obp.counterpartyBankId ? (BANKS[x.obp.counterpartyBankId] || x.obp.counterpartyBankId) : null;
+      const n = (x.obp.transactionIds || [x.obp.transactionId]).filter(Boolean).length;
+      tags.push(`<span class="tag ${x.obp.backend === 'local' ? '' : 'ok'}">OBP ${x.obp.backend === 'local' ? 'local' : 'sandbox'} · ${out && to ? esc(from) + ' → ' + esc(to) : 'into ' + esc(from)}${n > 1 ? ' · ' + n + ' transfers' : ''}</span>`);
+      if (out && x.obp.counterpartyBankId && x.obp.counterpartyBankId !== x.obp.bankId) tags.push('<span class="tag warn">different bank than the card</span>');
+    }
+    const time = new Date().toTimeString().slice(0, 8);
+    return `<div class="crow"><span>${x._time || (x._time = time)}</span><span class="av" style="background:${esc(pl.avatar || '#8b8478')}">${esc(name.slice(0, 2).toUpperCase())}</span>
+      <span class="nm">${esc(name)}</span><span>${out ? 'Cash-out · bank transfer' : 'Deposit · card'}</span>
+      <span class="amt ${out ? 'out' : ''}">${out ? '−' : '+'}€${Number(x.amountEur).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span class="tags">${tags.join('')}</span></div>`;
+  }).join('');
+}
