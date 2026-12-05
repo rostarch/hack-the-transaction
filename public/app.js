@@ -2,7 +2,7 @@
 /* House Edge — live casino floor. Vanilla JS; state from /api/state + SSE, DOM updates batched in rAF. */
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const eur = (n) => '€' + Math.round(n || 0).toLocaleString('en-US');
+const eur = (n) => (n < 0 ? '−€' : '€') + Math.abs(Math.round(n || 0)).toLocaleString('en-US');
 const LV = { calm: 0, watch: 1, review: 2, hold: 3 };
 const GLYPH = { s: '♠︎', h: '♥︎', d: '♦︎', c: '♣︎' };
 const W = 440, H = 312, CX = 220, CY = 56, RX = 200, RY = 205, SHOE = { x: 367, y: 44 };
@@ -69,7 +69,7 @@ function apply(e) {
       S.bal[d.playerId] = d.balance; S.players[d.playerId] = { playerId: d.playerId, name: d.name, avatar: d.avatar, tableId: tid }; break;
     case 'player_leave': if (!t) return; if (t.seats[d.seat]?.playerId === d.playerId) t.seats[d.seat] = null; delete S.bal[d.playerId]; break;
     case 'suspicion': S.susp[d.playerId] = d; dirty.panel = dirty.kpi = dirty.focus = true; if (tid || d.tableId) dirty.tables.add(tid || d.tableId); kick(); return;
-    case 'alert': S.alerts.unshift({ ...d, t: e.t }); S.alerts.length = Math.min(S.alerts.length, 30); dirty.panel = true; kick(); return;
+    case 'alert': S.alerts.unshift({ ...d, t: e.t, wall: new Date().toTimeString().slice(0, 5) }); S.alerts.length = Math.min(S.alerts.length, 30); dirty.panel = true; kick(); return;
     case 'payment': cage(d); return;
     case 'hold': S.holds.unshift({ ...d, t: e.t }); dirty.panel = dirty.kpi = true; kick(); return;
     default: return;
@@ -255,7 +255,7 @@ function paintPanel() {
     w.querySelectorAll('.wrow').forEach((n) => (n.onclick = () => openFocus(n.dataset.p)));
   }
   const al = $('alerts'), as = JSON.stringify(S.alerts.map((a) => [a.playerId, a.to, a.t]));
-  if (al._s !== as) { al._s = as; al.innerHTML = S.alerts.length ? S.alerts.slice(0, 8).map((a) => `<div class="fe"><time>${fmtT(a.t)}</time><p>${esc(a.headline)}</p></div>`).join('') : '<div class="empty-note">No alerts yet.</div>'; }
+  if (al._s !== as) { al._s = as; al.innerHTML = S.alerts.length ? S.alerts.slice(0, 8).map((a) => `<div class="fe"><time>${a.wall || fmtT(a.t)}</time><p>${esc(a.headline)}</p></div>`).join('') : '<div class="empty-note">No alerts yet.</div>'; }
   const ho = $('holds'), hs = JSON.stringify(S.holds.map((h) => [h.playerId, h.amountEur, h.t]));
   if (ho._s !== hs) { ho._s = hs; ho.innerHTML = S.holds.length ? S.holds.slice(0, 5).map((h) => { const u = h.payment?.stripe?.dashboardUrl;
     return `<div class="fe"><time class="amtbig" style="font-size:17px">${eur(h.amountEur)}</time><p>${esc(h.name)}<em>${esc(h.reason)}</em>${u ? `<em><a href="${esc(u)}" target="_blank" rel="noopener">View in Stripe</a></em>` : ''}</p></div>`; }).join('') : '<div class="empty-note">Nothing held.</div>'; }
@@ -323,6 +323,8 @@ const BANKS = { houseedge01: 'House Edge Bank', lumenneo01: 'Lumen Neobank (LT)'
 function cage(p) {
   const real = p.stripe || p.obp;
   if (!real && CAGE.some((x) => x.stripe || x.obp)) return; // once real money flows, hide simulated crowd rows
+  if (real) for (let i = CAGE.length - 1; i >= 0; i--) if (!CAGE[i].stripe && !CAGE[i].obp) CAGE.splice(i, 1);
+  p._time = new Date().toTimeString().slice(0, 8);
   CAGE.unshift(p); CAGE.length = Math.min(CAGE.length, 12);
   const el = document.getElementById('cage'); if (!el) return;
   const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

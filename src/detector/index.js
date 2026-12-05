@@ -122,7 +122,7 @@ export function createDetector(casino) {
       player.depositAmount >= 2500 ? 0.8 : player.depositAmount >= 1500 ? 0.6 : 0, 0.3, paymentWeight);
     const differentBank = player.payoutBankId && player.payoutBankId !== 'houseedge01';
     add('payout_bank', 'Cashes out to a different bank than he paid from',
-      'Registered payout bank is ' + player.payoutBankId, differentBank ? 0.7 : 0, 0.35, paymentWeight);
+      'Pays in from House Edge Bank, cashes out to ' + ({ lumenneo01: 'Lumen Neobank (LT)', houseedge01: 'House Edge Bank' }[player.payoutBankId] || player.payoutBankId), differentBank ? 0.7 : 0, 0.35, paymentWeight);
 
     // Calibrate the combined score once enough play has been observed. A steep
     // bet ramp can have a low linear correlation across several negative shoes.
