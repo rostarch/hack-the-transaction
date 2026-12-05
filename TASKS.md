@@ -18,7 +18,8 @@
 | C7 | presenter step API | codex | in-progress | agent/codex-C7 | src/presenter/**, server routes | npm test | v2.3 |
 | C8 | README + DEMO-SCRIPT drafts | codex | in-progress | agent/codex-C8 | README.md, docs/DEMO-SCRIPT.md | read | |
 | C9 | warm/lighter palette (colour values only) | codex | done | agent/codex-C9 | public/tokens.css, public/style.css | read | |
-| C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | in-progress | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
+| C10 | inviting warm redesign: intro act, palette, table cards, simple journey (Opus) | claude | in-progress | agent/claude-C10 | public/* | screenshot | |
+| C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | done | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
 
 ## C9 brief
 Edit ONLY colour values in public/tokens.css and public/style.css (no structure, no selectors added/removed beyond colour props, no JS).
