@@ -3,6 +3,9 @@ import { createServer as createHttpServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as payments from './payments/index.js';
+import { Casino } from './casino/index.js';
+import { CasinoError } from './casino/money.js';
 import { stripeMode, runPaymentSample } from './payments/stripe.js';
 import * as obp from './payments/obp.js';
 import { adapt, buildPaymentSample, DEFAULT_RULES, initialAttackerParams, runRound } from './engine/index.js';
@@ -50,7 +53,7 @@ function validatePatch(patch) {
 }
 
 async function staticFile(path, response) {
-  const file = resolve(publicRoot, '.' + (path === '/' ? '/index.html' : path));
+  const file = resolve(publicRoot, '.' + (path === '/' ? '/index.html' : path === '/table' ? '/table.html' : path));
   if (file.startsWith(publicRoot + sep)) {
     try {
       const contents = await readFile(file);
@@ -72,7 +75,7 @@ function initialState() {
     attackerParams: initialAttackerParams(), last: null, rulesChangedSinceLastRound: false };
 }
 
-export function createServer({ bank = obp, payments = runPaymentSample, mode = stripeMode } = {}) {
+function arenaRoutes({ bank = obp, payments = runPaymentSample, mode = stripeMode } = {}) {
   let state = initialState();
   let banks = [];
   let banksRequest;
@@ -91,22 +94,21 @@ export function createServer({ bank = obp, payments = runPaymentSample, mode = s
       obp: { backend, label, publicBanks: banks }, stripe: { mode: mode() }, last };
   }
 
-  return createHttpServer(async (request, response) => {
+  return async (request, response, route) => {
     try {
-      const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-      switch (request.method + ' ' + path) {
-        case 'GET /api/state':
+      switch (route) {
+        case 'GET /api/arena/state':
           return json(response, stateSnapshot());
-        case 'GET /admin/obp': {
+        case 'GET /api/arena/admin/obp': {
           const { backend, label, entitlements } = await serialize(() => bank.initObp());
           return json(response, { backend, label, entitlements });
         }
-        case 'POST /api/reset':
+        case 'POST /api/arena/reset':
           return await serialize(() => {
             state = initialState();
             json(response, stateSnapshot());
           });
-        case 'POST /api/rules': {
+        case 'POST /api/arena/rules': {
           const input = await body(request);
           return await serialize(() => {
             let patch;
@@ -124,7 +126,7 @@ export function createServer({ bank = obp, payments = runPaymentSample, mode = s
             json(response, { rules: state.rules });
           });
         }
-        case 'POST /api/round': {
+        case 'POST /api/arena/round': {
           const input = await body(request);
           if (Object.hasOwn(input, 'stripe') && typeof input.stripe !== 'boolean') {
             throw new BadRequest('Expected stripe to be a boolean');
@@ -149,9 +151,6 @@ export function createServer({ bank = obp, payments = runPaymentSample, mode = s
           });
         }
         default:
-          if (request.method === 'GET' && !path.startsWith('/api/') && !path.startsWith('/admin/')) {
-            return await staticFile(path, response);
-          }
           return json(response, { error: 'Unknown route' }, 400);
       }
     } catch (error) {
@@ -160,16 +159,101 @@ export function createServer({ bank = obp, payments = runPaymentSample, mode = s
       }
       return json(response, { error: 'Internal server error' }, 500);
     }
+  };
+}
+
+function bearer(request) {
+  return /^Bearer ([^\s]+)$/i.exec(request.headers?.authorization ?? '')?.[1];
+}
+
+export function createServer(options = {}) {
+  const {
+    seed = Number(process.env.SEED ?? 7), speed = Number(process.env.SPEED ?? 10), adapter = payments,
+  } = options;
+  const casino = new Casino({ seed, speed, adapter });
+  const arena = arenaRoutes(options);
+  const clients = new Set();
+
+  function write(client, chunk) {
+    if (client.destroyed || client.writableLength > 256 * 1024) client.destroy();
+    else client.write(chunk);
+  }
+  function frame(event) { return 'data: ' + JSON.stringify(event) + '\n\n'; }
+  casino.on('event', (event) => {
+    if (!clients.size) return;
+    const message = frame(event);
+    for (const client of clients) write(client, message);
   });
+  const heartbeat = setInterval(() => {
+    for (const client of clients) write(client, ': ping\n\n');
+  }, 15000);
+  heartbeat.unref();
+
+  const server = createHttpServer(async (request, response) => {
+    try {
+      const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+      const route = request.method + ' ' + path;
+      if (path.startsWith('/api/arena/')) return await arena(request, response, route);
+      switch (route) {
+        case 'GET /api/state':
+          return json(response, casino.snapshot());
+        case 'GET /api/stream':
+          response.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache',
+            'X-Accel-Buffering': 'no',
+          });
+          clients.add(response);
+          response.once('close', () => clients.delete(response));
+          return write(response, frame(casino.hello()));
+        case 'POST /api/session':
+          return json(response, await casino.session(await body(request)));
+        case 'POST /api/bet':
+          return json(response, casino.bet(bearer(request), await body(request)));
+        case 'POST /api/action':
+          return json(response, casino.action(bearer(request), await body(request)));
+        case 'POST /api/cashout':
+          return json(response, await casino.cashout(bearer(request), await body(request)));
+        case 'POST /api/reset':
+          return json(response, casino.reset(await body(request)));
+        case 'POST /api/speed': {
+          const { speed } = await body(request);
+          return json(response, casino.setSpeed(speed));
+        }
+        case 'GET /admin/truth':
+          return json(response, casino.truth());
+        case 'GET /admin/obp':
+          return json(response, adapter.status().obp);
+        case 'GET /admin/payments':
+          return json(response, adapter.status());
+        default:
+          if (request.method === 'GET' && !path.startsWith('/api/') && !path.startsWith('/admin/')) {
+            return await staticFile(path, response);
+          }
+          return json(response, { error: 'unknown_route', message: 'Unknown route' }, 404);
+      }
+    } catch (error) {
+      if (error instanceof CasinoError) return json(response, { error: error.code, message: error.message }, error.status);
+      if (error instanceof BadRequest || error instanceof URIError) {
+        return json(response, { error: 'bad_request', message: error instanceof BadRequest ? error.message : 'Invalid path' }, 400);
+      }
+      return json(response, { error: 'internal_error', message: 'Internal server error' }, 500);
+    }
+  });
+
+  const close = server.close.bind(server);
+  server.close = (callback) => {
+    casino.close();
+    clearInterval(heartbeat);
+    for (const client of clients) client.end();
+    clients.clear();
+    return close(callback);
+  };
+  return server;
 }
 
 export async function start(port = Number(process.env.PORT || 3000)) {
-  let timeout;
-  try {
-    await Promise.race([obp.initObp(), new Promise((resolve) => { timeout = setTimeout(resolve, 5900); })]);
-  } finally {
-    clearTimeout(timeout);
-  }
+  await payments.init();
   const server = createServer();
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -178,8 +262,7 @@ export async function start(port = Number(process.env.PORT || 3000)) {
       resolve();
     });
   });
-  const { label } = obp.obpStatus();
-  console.log(`House Edge on http://localhost:${server.address().port}  stripe=${stripeMode()} obp=${label}`);
+  console.log(`House Edge on http://localhost:${server.address().port}/table`);
   return server;
 }
 
