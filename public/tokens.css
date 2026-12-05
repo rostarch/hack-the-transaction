@@ -1,11 +1,11 @@
 /* House Edge design tokens — shared by floor, table, journey, scale. Orchestrator-owned. */
 @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;1,8..60,300;1,8..60,400&family=Geist:wght@300;400;500&family=Geist+Mono:wght@400;500&display=swap');
 :root{
-  --bg:#1a181c; --g1:#232026; --g2:#34303a; --g3:#8d8792; --g4:#bcb6bf; --text:#f3efe9; /* warm charcoal, cozy-tech */
+  --bg:#2a2724; --g1:#38332e; --g2:#464039; --g3:#bcb0a2; --g4:#d5c9ba; --text:#f2ebe1; /* warm charcoal, cozy-tech */
   --line:rgba(255,240,225,.08); --line-strong:rgba(255,240,225,.16);
-  --surface:#211e23; --surface-2:#29252b; --felt:#2f4038; --felt-rim:#4a5d52; --lamp:255,214,160;
+  --surface:#38332e; --surface-2:#403a34; --felt:#3f6b55; --felt-rim:#648370; --lamp:255,217,160;
   --hi:inset 0 1px 0 rgba(255,245,230,.07); --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 28px rgba(0,0,0,.28); --r:12px;
-  --amber:#e8a33d; --red:#e5484d;            /* suspicion only */
+  --amber:#e8a33d; --red:#ff7474;            /* suspicion only */
   --sans:'Geist',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;
   --serif:'Source Serif 4',Georgia,'Times New Roman',serif; /* headlines, big figures, wordmark; italic for the key phrase */
   --mono:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace;
