@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>House Edge · Join</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <style>
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--sans); color-scheme: dark }
+    main { max-width: 32rem; margin: auto; padding: 2rem 1.25rem; padding-top: max(2rem, env(safe-area-inset-top)); padding-bottom: max(2rem, env(safe-area-inset-bottom)) }
+    h1 { margin: 0 0 1rem; font-size: 2rem; font-weight: 400 }
+    h2 { margin: 1.25rem 0 .4rem; font-size: 1rem; font-weight: 500 }
+    form, #game { border-top: 1px solid var(--line-strong); padding-top: 1rem }
+    label { display: block; margin-bottom: .4rem }
+    input, button { min-height: 48px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--g1); color: var(--text); font: inherit; padding: .65rem .85rem }
+    input { width: 100%; margin-bottom: .75rem }
+    button { touch-action: manipulation; cursor: pointer }
+    button:disabled { opacity: .48; cursor: default }
+    .primary { background: var(--text); color: var(--bg) }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: 1.2rem 0 .75rem }
+    .actions button { min-height: 66px; font-size: 1.25rem }
+    .cards { min-height: 3.2rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center }
+    .card { display: inline-grid; place-items: center; min-width: 2.5rem; height: 3.2rem; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--g1); font: 500 1rem var(--mono) }
+    #balance { font: 1rem var(--mono) }
+    #status, #message, #phase, .hint { color: var(--g4) }
+    #message:empty { display: none }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Salon Privé</h1>
+    <form id="join">
+      <label for="name">Name</label>
+      <input id="name" name="name" maxlength="64" required autocomplete="nickname">
+      <button class="primary" type="submit">Take a seat</button>
+      <p class="hint">€100 starting balance. €10 automatically bet each round.</p>
+    </form>
+    <section id="game" aria-label="Blackjack table" hidden>
+      <div id="seat"></div>
+      <div id="balance"></div>
+      <p id="phase" role="status"></p>
+      <h2>Dealer</h2>
+      <div id="dealer" class="cards"></div>
+      <h2>Your cards</h2>
+      <div id="hand" class="cards"></div>
+      <div class="actions">
+        <button id="hit" class="primary" type="button" disabled>Hit</button>
+        <button id="stand" type="button" disabled>Stand</button>
+      </div>
+      <button id="leave" type="button">Leave</button>
+    </section>
+    <p id="message" role="status"></p>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const suits = { s: '♠', h: '♥', d: '♦', c: '♣' };
+    const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+    let session, stream, roundId, betRound, dealer, hand, balance, phase, ownTurn, leaving;
+
+    async function post(path, payload) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (session) headers.Authorization = 'Bearer ' + session.token;
+      const response = await fetch('/api/' + path, { method: 'POST', headers, body: JSON.stringify(payload) });
+      const result = await response.json();
+      if (!response.ok) throw Object.assign(new Error(result.message || 'Request failed'), { code: result.error });
+      return result;
+    }
+
+    function showCards(id, cards) {
+      const container = $(id);
+      container.textContent = cards.length ? '' : '—';
+      for (const card of cards) {
+        const node = document.createElement('span');
+        node.className = 'card';
+        node.textContent = card ? card.rank + suits[card.suit] : '?';
+        if (!card) node.setAttribute('aria-label', 'Face-down card');
+        container.appendChild(node);
+      }
+    }
+
+    function render() {
+      $('balance').textContent = euro.format(balance) + ' balance';
+      $('phase').textContent = phase;
+      $('hit').disabled = $('stand').disabled = !ownTurn || leaving;
+      $('leave').disabled = leaving;
+      showCards('dealer', dealer);
+      showCards('hand', hand);
+    }
+
+    function end(message) {
+      stream.close();
+      session = undefined;
+      $('join').hidden = false;
+      $('join').querySelector('button').disabled = false;
+      $('game').hidden = true;
+      $('message').textContent = message;
+    }
+
+    async function bet(id) {
+      if (leaving || betRound === id || balance < 10) return;
+      betRound = id;
+      const current = session;
+      try {
+        await post('bet', { amount: 10 });
+      } catch (error) {
+        if (current === session && !['not_betting', 'already_bet'].includes(error.code)) $('message').textContent = error.message;
+      }
+    }
+
+    function snapshot(data) {
+      const table = data.tables.find(({ id }) => id === session.tableId);
+      const seat = table && table.seats[session.seat];
+      if (!seat || seat.playerId !== session.playerId) return end('Your seat is no longer active.');
+      roundId = table.roundId;
+      balance = seat.balance;
+      hand = (seat.hands[0] && seat.hands[0].cards) || [];
+      dealer = table.dealer.cards;
+      ownTurn = table.turn && table.turn.seat === session.seat && table.turn.deadlineT > data.t;
+      phase = ownTurn ? 'Your turn' : 'Waiting for your turn…';
+      if (table.phase === 'betting') {
+        phase = balance < 10 && !seat.hands.length ? 'Balance below the €10 minimum' : 'Betting open';
+        if (!seat.hands.length) void bet(roundId);
+      }
+      render();
+    }
+
+    function observe(event) {
+      if (!session) return;
+      const { type, data, tableId } = event;
+      if (type === 'reset') return end('The table was reset. Join again to play.');
+      if (type === 'hello' || type === 'snapshot') return snapshot(data);
+      if (tableId !== session.tableId) return;
+      const mine = data.playerId === session.playerId;
+      if (type === 'player_leave' && mine && !leaving) return end('You left the table.');
+      if (type === 'round_start') {
+        roundId = data.roundId;
+        dealer = [];
+        hand = [];
+        ownTurn = false;
+        phase = balance < 10 ? 'Balance below the €10 minimum' : 'Betting open';
+        void bet(roundId);
+      } else if (data.roundId === roundId) {
+        if (type === 'bet' && mine) {
+          balance = data.balance;
+          phase = '€10 bet placed';
+        } else if (type === 'card' && data.to === 'dealer') dealer.push(data.card);
+        else if (type === 'card' && data.to === session.playerId) hand.push(data.card);
+        else if (type === 'hole_reveal') dealer[1] = data.card;
+        else if (type === 'turn') {
+          ownTurn = mine;
+          phase = mine ? 'Your turn · ' + data.total : 'Waiting for your turn…';
+        } else if (type === 'decision' && mine) {
+          ownTurn = false;
+          phase = data.timedOut ? 'Time expired · stood' : 'Waiting for the next play…';
+        } else if (type === 'settle') {
+          ownTurn = false;
+          const result = data.results.find(({ playerId }) => playerId === session.playerId);
+          if (result) {
+            balance = result.balance;
+            phase = { win: 'You won', lose: 'Dealer wins', push: 'Push', blackjack: 'Blackjack', bust: 'Bust' }[result.outcome];
+          } else phase = 'Waiting for the next round…';
+        }
+      }
+      render();
+    }
+
+    $('join').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = $('join').querySelector('button');
+      button.disabled = true;
+      $('message').textContent = 'Taking a seat…';
+      try {
+        session = await post('session', { name: $('name').value.trim(), depositEur: 100, tableId: 't1' });
+        $('seat').textContent = $('name').value.trim() + ' · Seat ' + (session.seat + 1);
+        balance = session.balance;
+        dealer = [];
+        hand = [];
+        betRound = undefined;
+        ownTurn = leaving = false;
+        phase = 'Connecting to the table…';
+        $('join').hidden = true;
+        $('game').hidden = false;
+        $('message').textContent = '';
+        render();
+        stream = new EventSource('/api/stream');
+        stream.onmessage = ({ data }) => observe(JSON.parse(data));
+        stream.onerror = () => {
+          ownTurn = false;
+          phase = 'Reconnecting…';
+          render();
+        };
+      } catch (error) {
+        $('message').textContent = error.message;
+        button.disabled = false;
+      }
+    });
+
+    for (const action of ['hit', 'stand']) {
+      $(action).addEventListener('click', async () => {
+        if (!ownTurn || leaving) return;
+        const current = session;
+        ownTurn = false;
+        $('message').textContent = '';
+        render();
+        try {
+          await post('action', { action });
+        } catch (error) {
+          if (current === session) $('message').textContent = error.message;
+        }
+      });
+    }
+
+    $('leave').addEventListener('click', async () => {
+      leaving = true;
+      $('message').textContent = '';
+      render();
+      const current = session;
+      try {
+        const result = await post('cashout', {});
+        if (current !== session) return;
+        if (!result.ok) throw new Error(result.payment.detail || 'Cash-out could not be completed.');
+        end(result.payment.status === 'held' ? 'Cash-out held for review.' : 'You left the table.');
+      } catch (error) {
+        if (current !== session) return;
+        leaving = false;
+        $('message').textContent = error.code === 'round_in_progress' ? 'Wait for this hand to finish, then tap Leave.' : error.message;
+        render();
+      }
+    });
+  </script>
+</body>
+</html>
