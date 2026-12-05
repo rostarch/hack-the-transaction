@@ -6,7 +6,7 @@
   let seed = 7;
   const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const rr = (a, b) => a + (b - a) * rnd();
-  const RED = '#e5484d', AMBER = '#e8a33d', INK = '220,220,220';
+  const CORAL = '#E07A5F', INK = '28,27,25';
   let cv = null, ctx = null, C = null, svgRef = null, wheels = [], paused = false, last = 0, clock = 0, spin = 0, mono = 'monospace';
   let guests = [], walkers = [], lines = [], pulses = [], flick = null, nextFlick = 2, held = null;
 
@@ -80,14 +80,14 @@
       ctx.strokeStyle = p.col; ctx.globalAlpha = (1 - k) * 0.5; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, 7 + k * p.R, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; return true; });
     drawLines(now);
     if (held) { const a = 0.75 + 0.25 * Math.sin(clock * 2.2);
-      ctx.globalAlpha = a; ctx.fillStyle = RED; ctx.font = `500 13px ${mono}`; ctx.textAlign = 'center';
+      ctx.globalAlpha = a; ctx.fillStyle = CORAL; ctx.font = `500 13px ${mono}`; ctx.textAlign = 'center';
       ctx.fillText(held, C.cageLabel.x, C.cageLabel.y); ctx.globalAlpha = 1; }
   }
   function drawLines(now) {
     lines = lines.filter((l) => {
       const t = now - l.t0, k = Math.min(1, t / 900), e = 1 - Math.pow(1 - k, 3), fade = t < 4200 ? 1 : Math.max(0, 1 - (t - 4200) / 1800);
       if (fade <= 0) return false;
-      const x = l.a.x + (l.b.x - l.a.x) * e, y = l.a.y + (l.b.y - l.a.y) * e, col = l.red ? RED : `rgb(${INK})`;
+      const x = l.a.x + (l.b.x - l.a.x) * e, y = l.a.y + (l.b.y - l.a.y) * e, col = l.red ? CORAL : `rgb(${INK})`;
       ctx.globalAlpha = l.op * fade; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1 / Math.max(0.3, ctx.getTransform().a / Math.min(2, devicePixelRatio || 1));
       ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(x, y); ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, k < 1 ? 2.4 : 1.6, 0, 6.283); ctx.fill();
@@ -105,7 +105,7 @@
     leave(tid, k) { if (!refresh()) return; const p = seatRoute(tid, k); if (p) { p.reverse(); walkers.push({ ...p[0], path: p.slice(1), v: 80, join: false }); } },
     pulse(tid, k, level) {
       if (!refresh() || rnd() < 0.3) return; const s = C.seats[tid] && C.seats[tid][k]; if (!s) return;
-      pulses.push({ x: s.x, y: s.y, t0: clock + rr(0, 0.6), R: rr(10, 26), col: level === 'hold' ? RED : level === 'review' || level === 'watch' ? AMBER : `rgb(${INK})` });
+      pulses.push({ x: s.x, y: s.y, t0: clock + rr(0, 0.6), R: rr(10, 26), col: level === 'hold' || level === 'review' || level === 'watch' ? CORAL : `rgb(${INK})` });
     },
     /* kind: 'deposit' (entrance -> seat) | 'cashout' (seat -> cage). seat = {tid,k} or null. */
     money({ kind, seat, label, real, red }) {

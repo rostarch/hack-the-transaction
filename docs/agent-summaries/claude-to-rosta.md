@@ -45,3 +45,7 @@ I didn't run a live sim, so check the reasons list (from /api/suspicion) on stag
 - S3: I redid the zoom-out as its own module (zoom.js) on the light palette: big tables, then 40 minis, then the €80.8k→€3.2k counter from the live scale API.
 - I wrote a small QR encoder (qrcode.js) and checked it against a reference encoder; it matches exactly.
 - I did not check the page in a browser, so QR scanning with a phone and the visuals are untested.
+## D1 — dashboard reskin (Codex)
+I applied Palette B across the five dashboard views and added the floor’s join QR.
+I verified the QR against a reference encoder and checked live Table event handling with a fixture.
+I ran npm test successfully. Sandbox permissions blocked the live simulation and screenshot.

@@ -74,7 +74,7 @@ export function mountJourney(host, { playerId, onClose } = {}) {
       while (rowEnd[r] !== undefined && rowEnd[r] > l - GAP) r++;
       rowEnd[r] = l + LW; s._r = r; s._right = right; s._x = x;
     });
-    const rows = Math.max(rowEnd.length, 1), RH = 100, labH = rows * RH + 16, chH = 250, axH = 40, H = labH + chH + axH;
+    const rows = Math.max(rowEnd.length, 1), RH = 128, labH = rows * RH + 16, chH = 250, axH = 40, H = labH + chH + axH;
     stage.style.height = H + 'px';
     const yT = labH + 10, yB = labH + chH - 10, yOf = (s) => yB - (s / 100) * (yB - yT);
 
@@ -95,12 +95,12 @@ export function mountJourney(host, { playerId, onClose } = {}) {
     const endStep = held || cash, xEnd = xOf(endStep ? endStep.hand : x1);
 
     let svg = `<defs><linearGradient id="hjg" gradientUnits="userSpaceOnUse" x1="0" y1="${yB}" x2="0" y2="${yT}">
-      <stop offset="0" stop-color="#9a9a9a"/><stop offset="${stop(40)}" stop-color="#9a9a9a"/><stop offset="${stop(40)}" stop-color="#e8a33d"/>
-      <stop offset="${stop(85)}" stop-color="#e8a33d"/><stop offset="${stop(85)}" stop-color="#e5484d"/><stop offset="1" stop-color="#e5484d"/></linearGradient>
+      <stop offset="0" stop-color="var(--g3)"/><stop offset="${stop(40)}" stop-color="var(--g3)"/><stop offset="${stop(40)}" stop-color="var(--coral)"/>
+      <stop offset="1" stop-color="var(--coral)"/></linearGradient>
       <clipPath id="hjc"><rect id="hjclip" x="0" y="0" width="0" height="${H}"/></clipPath></defs>`;
-    for (const [nm, v] of TH) svg += `<line x1="${padL - 8}" x2="${W - padR + 20}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="rgba(255,255,255,${nm === 'hold' ? .22 : .12})" stroke-dasharray="${nm === 'hold' ? '' : '2 5'}"/>`;
-    svg += `<line x1="${padL - 8}" x2="${W - padR + 20}" y1="${yB}" y2="${yB}" stroke="rgba(255,255,255,.28)"/>`;
-    for (let h = 0; h <= maxHand; h += maxHand > 120 ? 20 : 10) svg += `<line x1="${xOf(h)}" x2="${xOf(h)}" y1="${yB}" y2="${yB + 5}" stroke="rgba(255,255,255,.3)"/><text class="t-cap" x="${xOf(h)}" y="${yB + 20}" text-anchor="middle">${h}</text>`;
+    for (const [nm, v] of TH) svg += `<line x1="${padL - 8}" x2="${W - padR + 20}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="var(--line)" stroke-width="2" stroke-dasharray="${nm === 'hold' ? '' : '2 5'}"/>`;
+    svg += `<line x1="${padL - 8}" x2="${W - padR + 20}" y1="${yB}" y2="${yB}" stroke="var(--line)" stroke-width="2"/>`;
+    for (let h = 0; h <= maxHand; h += maxHand > 120 ? 20 : 10) svg += `<line x1="${xOf(h)}" x2="${xOf(h)}" y1="${yB}" y2="${yB + 5}" stroke="var(--line)" stroke-width="2"/><text class="t-cap" x="${xOf(h)}" y="${yB + 20}" text-anchor="middle">${h}</text>`;
     svg += `<text class="t-cap" x="${padL - 8}" y="${yB + 34}">Hands played →</text>`;
     svg += `<g clip-path="url(#hjc)"><path d="${area}" fill="url(#hjg)" fill-opacity=".1"/><path d="${line}" fill="none" stroke="url(#hjg)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>`;
     // leaders + dots
@@ -109,28 +109,28 @@ export function mountJourney(host, { playerId, onClose } = {}) {
     for (const s of labels) {
       const x = s._x, top = labH - (s._r + 1) * RH + 8;
       const yy = s.kind === 'signal' ? yOf(Math.max(0, Math.min(100, at(s.hand)))) : yB;
-      svg += `<g class="hj-el" data-dim=".3" data-h="${s.hand}" opacity=".3"><line x1="${x}" x2="${x}" y1="${top + RH - 14}" y2="${yy}" stroke="rgba(255,255,255,.18)" stroke-dasharray="1 3"/>
-        <circle cx="${x}" cy="${yy}" r="${s.kind === 'signal' ? 4 : 3.5}" fill="${s.kind === 'signal' ? '#e8a33d' : '#ededed'}"/>${s.kind === 'signal' ? `<circle cx="${x}" cy="${yy}" r="8" fill="none" stroke="#e8a33d" stroke-opacity=".5"/>` : ''}</g>`;
+      svg += `<g class="hj-el" data-dim=".3" data-h="${s.hand}" opacity=".3"><line x1="${x}" x2="${x}" y1="${top + RH - 14}" y2="${yy}" stroke="var(--line)" stroke-width="2" stroke-dasharray="1 3"/>
+        <circle cx="${x}" cy="${yy}" r="${s.kind === 'signal' ? 4 : 3.5}" fill="${s.kind === 'signal' ? 'var(--coral)' : 'var(--text)'}"/>${s.kind === 'signal' ? `<circle cx="${x}" cy="${yy}" r="8" fill="none" stroke="var(--coral)" stroke-width="2" stroke-opacity=".5"/>` : ''}</g>`;
       const link = s.kind !== 'signal' && safeUrl(s.stripe?.dashboardUrl);
       html += `<div class="hj-lab ${s.kind === 'signal' ? 'sig' : ''} ${s._right ? 'r' : ''}" data-h="${s.hand}" style="top:${top}px;left:${s._right ? x - LW : x}px">
         <div class="k"><i></i>${s.kind === 'signal' ? 'Signal · hand ' + s.hand : s.kind === 'deposit' ? 'Deposit' : 'Cash-out'}</div><div class="ti">${esc(s.title)}</div><div class="de">${esc(s.detail)}</div>
         ${s.kind === 'signal' ? `<div class="st"><i style="width:${Math.round((s.strength ?? 0) * 100)}%"></i></div>` : link ? `<div class="de"><a href="${esc(link)}" target="_blank" rel="noopener">Stripe ↗</a></div>` : ''}</div>`;
     }
     for (const s of steps.filter((q2) => q2.kind === 'level')) {
-      const x = xOf(s.hand), y = yOf(s.score), c = s.level === 'hold' ? '#e5484d' : '#e8a33d';
-      svg += `<g class="hj-el" data-h="${s.hand}" opacity="0"><circle cx="${x}" cy="${y}" r="5.5" fill="#0a0a0a" stroke="${c}" stroke-width="2"/></g>`;
+      const x = xOf(s.hand), y = yOf(s.score), c = 'var(--coral)';
+      svg += `<g class="hj-el" data-h="${s.hand}" opacity="0"><circle cx="${x}" cy="${y}" r="5.5" fill="var(--surface)" stroke="${c}" stroke-width="2"/></g>`;
       html += `<div class="hj-cap lv ${s.level === 'hold' ? 'rd' : 'am'}" data-h="${s.hand}" style="left:${x + 11}px;top:${y + 4}px">${esc(s.level)} · hand ${s.hand}</div>`;
     }
     if (endStep) {
-      const hot = !!held, c = hot ? '#e5484d' : '#9a9a9a', ye = yOf(Math.min(100, held?.risk ?? d.score ?? 0));
-      svg += `<g class="hj-el" data-h="${endStep.hand}" opacity="0"><line x1="${xEnd}" x2="${xEnd}" y1="${yT - 6}" y2="${yB}" stroke="${c}" stroke-opacity=".6"/><circle cx="${xEnd}" cy="${ye}" r="6" fill="${c}"/>${hot ? `<circle class="pulse" cx="${xEnd}" cy="${ye}" r="6" fill="none" stroke="${c}"/>` : ''}</g>`;
+      const hot = !!held, c = hot ? 'var(--coral)' : 'var(--g3)', ye = yOf(Math.min(100, held?.risk ?? d.score ?? 0));
+      svg += `<g class="hj-el" data-h="${endStep.hand}" opacity="0"><line x1="${xEnd}" x2="${xEnd}" y1="${yT - 6}" y2="${yB}" stroke="${c}" stroke-width="2" stroke-opacity=".6"/><circle cx="${xEnd}" cy="${ye}" r="6" fill="${c}"/>${hot ? `<circle class="pulse" cx="${xEnd}" cy="${ye}" r="6" fill="none" stroke="${c}" stroke-width="2"/>` : ''}</g>`;
       html += `<div class="hj-cap lv ${hot ? 'rd' : ''}" data-h="${endStep.hand}" style="right:${W - xEnd + 10}px;top:${yT - 4}px;text-align:right">${hot ? 'Cash-out held · ' + eur(endStep.amountEur) : 'Cash-out ' + eur(endStep.amountEur)}</div>`;
     } else {
       const xl = xOf(x1), yl = yOf(Math.min(100, d.score ?? 0));
-      svg += `<g class="hj-el" data-h="${x1}" opacity="0"><circle cx="${xl}" cy="${yl}" r="4" fill="#ededed"/><circle class="pulse" cx="${xl}" cy="${yl}" r="4" fill="none" stroke="#ededed"/></g>`;
+      svg += `<g class="hj-el" data-h="${x1}" opacity="0"><circle cx="${xl}" cy="${yl}" r="4" fill="var(--text)"/><circle class="pulse" cx="${xl}" cy="${yl}" r="4" fill="none" stroke="var(--text)" stroke-width="2"/></g>`;
       html += `<div class="hj-cap" style="left:${xl + 12}px;top:${yl - 4}px">Live · in play</div>`;
     }
-    svg += `<g id="hjph" opacity="0"><line x1="0" x2="0" y1="${yT - 6}" y2="${yB}" stroke="rgba(255,255,255,.35)"/><text class="t-cap" x="6" y="${yT + 4}" id="hjpt"></text></g>`;
+    svg += `<g id="hjph" opacity="0"><line x1="0" x2="0" y1="${yT - 6}" y2="${yB}" stroke="var(--line)" stroke-width="2"/><text class="t-cap" x="6" y="${yT + 4}" id="hjpt"></text></g>`;
     stage.innerHTML = `<svg>${svg}</svg>${html}`;
     geo = { xOf, maxHand, W, H, yT };
     setProgress(p);
@@ -177,7 +177,7 @@ export function mountJourney(host, { playerId, onClose } = {}) {
         ${durl ? `<a class="tiny" href="${esc(durl)}" target="_blank" rel="noopener" style="margin-top:auto">Deposit ${esc(dep.stripe.paymentIntentId)} ↗</a>` : ''}</div>
       <div><div class="cap">Bank · Open Bank Project <span class="dim">· ${esc(o.backend || '')}</span></div>
         <div class="hj-bank"><div class="node"><small>From</small>${esc(o.bankId || '—')}</div>
-          <div class="wire"><svg preserveAspectRatio="none"><line x1="0" x2="100%" y1="18" y2="18" stroke="${bad ? '#e5484d' : '#9a9a9a'}" stroke-dasharray="${bad ? '4 4' : ''}"/>${bad ? '<path d="M50% 11l0 0" /><g transform="translate(0 0)"><path d="M0 0" /></g>' : ''}</svg>${bad ? '<em>✕ transfer not sent</em>' : ''}</div>
+          <div class="wire"><svg preserveAspectRatio="none"><line x1="0" x2="100%" y1="18" y2="18" stroke="${bad ? 'var(--coral)' : 'var(--g3)'}" stroke-width="2" stroke-dasharray="${bad ? '4 4' : ''}"/>${bad ? '<path d="M50% 11l0 0" /><g transform="translate(0 0)"><path d="M0 0" /></g>' : ''}</svg>${bad ? '<em>✕ transfer not sent</em>' : ''}</div>
           <div class="node ${bad ? 'off' : ''}"><small>To</small>${esc(o.counterpartyBankId || '—')}</div></div>
         <div class="tiny">${bad ? 'The money never left houseedge01.' : (o.transactionIds || []).map(esc).join(', ')}</div></div>`;
   }

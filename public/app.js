@@ -54,14 +54,26 @@ function apply(e) {
       (S.bets[d.playerId] ??= []).push({ amt: d.amount, tc: tcOf(tid) }); if (S.bets[d.playerId].length > 36) S.bets[d.playerId].shift(); break; }
     case 'card': {
       if (!t) return; t.phase = 'dealing';
-      if (d.shoe) { (S.cnt[tid] ??= { rc: 0 }).rem = d.shoe.remaining; }
+      if (d.shoe) {
+        (S.cnt[tid] ??= { rc: 0 }).rem = d.shoe.remaining;
+        Object.assign(t.shoe ??= { decks: 6 }, d.shoe);
+      }
       const c = d.faceUp === false ? null : d.card; count(tid, c);
-      if (d.to === 'dealer') t.dealer.cards.push(c);
+      if (d.to === 'dealer') { t.dealer.cards.push(c); t.dealer.total = d.total; }
       else { const s = t.seats[d.seat]; if (!s) break; s.hands ??= []; const h = (s.hands[d.handIndex] ??= { cards: [], bet: s.hands[0]?.bet || 0 }); h.cards.push(c); h.total = d.total; h.soft = d.soft; }
       break; }
     case 'hole_reveal': if (!t) return; { const i = t.dealer.cards.indexOf(null); if (i >= 0) t.dealer.cards[i] = d.card; else t.dealer.cards.push(d.card); count(tid, d.card); } break;
+    case 'decision': {
+      if (!t || d.action !== 'split') return;
+      const hands = t.seats[d.seat]?.hands;
+      const hand = hands?.[d.handIndex];
+      if (hand?.cards.length === 2) {
+        hands.splice(d.handIndex + 1, 0, { cards: [hand.cards.pop()], bet: hand.bet });
+      }
+      break;
+    }
     case 'turn': if (!t) return; t.phase = 'players'; t.turn = { seat: d.seat, handIndex: d.handIndex }; break;
-    case 'dealer_done': if (!t) return; t.phase = 'dealer'; t.turn = null; break;
+    case 'dealer_done': if (!t) return; t.phase = 'dealer'; t.dealer.total = d.total; t.turn = null; break;
     case 'settle': if (!t) return; t.phase = 'settle'; t.turn = null;
       for (const r of d.results || []) { Ambient.pulse(tid, r.seat, lvl(r.playerId)); const s = t.seats[r.seat]; S.bal[r.playerId] = r.balance; if (!s) continue; s.balance = r.balance; (s.floats ??= []).push({ net: r.net, outcome: r.outcome }); }
       t.seats.forEach((s) => s && s.hands && s.hands.forEach((h) => (h.bet = 0))); break;
@@ -109,7 +121,7 @@ async function setAct(act, pid = null, remote = false) {
   const el = document.createElement('div'); el.className = 'act-view'; $('stage').appendChild(el);
   const onClose = () => Story.go(0);
   try {
-    ACT.view = act === 'table' ? mod.mountTable(el, { playerId: pid, getState: () => ({ tbl: S.tbl, susp: S.susp, cnt: S.cnt }), onClose })
+    ACT.view = act === 'table' ? mod.mountTable(el, { playerId: pid, getState: () => ({ tbl: S.tbl, susp: S.susp, cnt: S.cnt, bets: S.bets }), onClose })
       : act === 'journey' ? mod.mountJourney(el, { playerId: pid, onClose }) : mod.mountScale(el, { onClose });
   } catch (err) { console.error(err); el.remove(); return; }
   ACT.el = el; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
