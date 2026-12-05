@@ -7,7 +7,7 @@
   const ROOM = { x0: 130, y0: 90, x1: 1260, y1: 770 };            // inner wall face
   const M_PER_U = 12.4 / 1080;                                     // kept for coords() consumers; never drawn
   const R = 132, SEAT_R = 160, NAME_R = 174;                       // table radius, seat ring, label ring
-  const SLOTS = [{ x: 390, y: 190 }, { x: 850, y: 190 }, { x: 390, y: 490 }, { x: 850, y: 490 }];
+  const SLOTS = [{ x: 340, y: 190 }, { x: 920, y: 190 }, { x: 340, y: 490 }, { x: 920, y: 490 }];
   const CAGE = { x: 1090, y: 90, w: 170, h: 150 };
   const DOOR = { x: 660, w: 90 };                                  // opening in the south wall
   const ROUL = [[1384, 250], [1384, 540]];
@@ -96,9 +96,11 @@
       const bloom = mk('circle', { cx: p.x, cy: p.y, r: 30, class: 'bloom' }, sg);
       const ring = mk('circle', { cx: p.x, cy: p.y, r: 6, class: 'ring' }, sg);
       const dot = mk('circle', { cx: p.x, cy: p.y, r: 4.5, class: 'dot' }, sg);
-      // names sit on a ring just outside the chair, anchored away from the table so they never overlap the felt
-      const side = cos > 0.25 ? 's' : cos < -0.25 ? 'e' : 'c';
-      const nm = mk('text', { x: n.x, y: side === 'c' ? f(n.y + 6) : n.y, class: 'sname ' + side, 'dominant-baseline': side === 'c' ? 'hanging' : 'central' }, sg);
+      // end seats (k=0 left, k=6 right) sit between adjacent tables — label under the dot, centered, so names never collide
+      const end = (k === 0 || k === 6);
+      const side = end ? 'c' : cos > 0.25 ? 's' : cos < -0.25 ? 'e' : 'c';
+      const nx = end ? p.x : n.x, ny = end ? f(p.y + 14) : (side === 'c' ? f(n.y + 6) : n.y);
+      const nm = mk('text', { x: nx, y: ny, class: 'sname ' + side, 'dominant-baseline': end || side === 'c' ? 'hanging' : 'central' }, sg);
       const hit = mk('circle', { cx: p.x, cy: p.y, r: 14, class: 'hit' }, sg);
       seats.push({ sg, bloom, ring, dot, nm, hit, pid: null, sig: '' });
     }

@@ -240,15 +240,13 @@ function paintPanel() {
     w._s = ws;
     w.innerHTML = top.length ? top.map((s) => `<div class="wrow lv-${s.level}" data-p="${esc(s.playerId)}">
       <span class="wn">${esc(s.name)}</span><span class="wt">${esc(tno(s.tableId || S.players[s.playerId]?.tableId))}</span>
-      ${spark(s.history)}<span class="ws">${Math.round(s.score)}</span><span class="wl">${s.level}</span></div>`).join('')
+      <span class="ws">${Math.round(s.score)}</span><span class="wl">${s.level}</span></div>`).join('')
       : '<div class="empty-note">No one is being watched.</div>';
     w.querySelectorAll('.wrow').forEach((n) => (n.onclick = () => Story.jump('table', n.dataset.p)));
-    const r = top[0] && (top[0].reasons || []).slice().sort((a, b) => b.strength - a.strength)[0];
-    $('watchWhy').textContent = r ? `${top[0].name}: ${r.label.charAt(0).toLowerCase() + r.label.slice(1)}${/[.!?]$/.test(r.label) ? '' : '.'}` : '';
     $('watchN').textContent = top.length ? `${top.length} of ${Object.keys(S.susp).length} scored` : '';
   }
   const al = $('alerts'), as = JSON.stringify(S.alerts.map((a) => [a.playerId, a.to, a.t]));
-  if (al._s !== as) { al._s = as; al.innerHTML = S.alerts.length ? S.alerts.slice(0, 6).map((a) => `<div class="fe lv-${esc(a.to)}"><time>${a.wall || fmtT(a.t)}</time><p>${esc(a.headline)}</p></div>`).join('') : '<div class="empty-note">Quiet. No alerts yet.</div>'; }
+  if (al._s !== as) { al._s = as; al.innerHTML = S.alerts.length ? S.alerts.slice(0, 3).map((a) => `<div class="fe lv-${esc(a.to)}"><time>${a.wall || fmtT(a.t)}</time><p>${esc(a.headline)}</p></div>`).join('') : '<div class="empty-note">Quiet. No alerts yet.</div>'; }
 }
 function paintKpi() {
   let seated = 0, seats = 0; for (const t of Object.values(S.tbl)) for (const s of t.seats) { seats++; if (s) seated++; }
