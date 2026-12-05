@@ -18,7 +18,10 @@
 | C7 | presenter step API | codex | in-progress | agent/codex-C7 | src/presenter/**, server routes | npm test | v2.3 |
 | C8 | README + DEMO-SCRIPT drafts | codex | in-progress | agent/codex-C8 | README.md, docs/DEMO-SCRIPT.md | read | |
 | C9 | warm/lighter palette (colour values only) | codex | done | agent/codex-C9 | public/tokens.css, public/style.css | read | |
-| C10 | inviting warm redesign: intro act, palette, table cards, simple journey (Opus) | claude | on-hold | agent/claude-C10 | public/* | screenshot | |
+| C10 | inviting warm redesign: intro act, palette, table cards, simple journey (Opus) | claude | superseded | agent/claude-C10 | public/* | screenshot | |
+| C11A | scroll story shell + beats 1-2 (Opus) | claude | in-progress | agent/claude-C11A | public/story/index.html, story.css, beats12.* | screenshot | |
+| C11B | scroll story beats 3-5 (Opus) | claude | in-progress | agent/claude-C11B | public/story/beats345.* | screenshot | |
+| C12 | legit signals only + 3-seed tests + DEMO-SCRIPT beats (codex) | codex | in-progress | agent/codex-C12 | src/detector/*, test/*, docs/DEMO-SCRIPT.md | test | |
 | C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | done | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
 
 ## C9 brief
