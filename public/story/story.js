@@ -19,4 +19,4 @@ function tick() {
 }
 addEventListener('scroll', () => requestAnimationFrame(tick), { passive: true }); addEventListener('resize', tick);
 window.HE = bus;
-for (const m of ['./beats12.js', './beats345.js']) import(m).then((mod) => mod.mount?.(bus)).catch((e) => console.warn('beat module not ready', m, e.message));
+for (const m of ['./beats12.js', './beats345.js', './catch.js', './zoom.js', './qr.js']) import(m).then((mod) => mod.mount?.(bus)).catch((e) => console.warn('beat module not ready', m, e.message));
