@@ -14,3 +14,6 @@
 | C3F2 | floor life + money lines + one-page integration (Opus) | claude | in-progress | agent/claude-C3F2 | public/index.html, app.js, style.css, floor-plan.js, ambient.js | screenshot | |
 | C4C | scale view (Opus) | claude | in-progress | agent/claude-C4C | public/views/scale.* | screenshot | |
 | C5 | scale numbers/story fix | codex | in-progress | agent/codex-C5 | src/scale/**, test/scale.test.js | npm test | D/E → A/B, idempotent apply |
+| C6 | e2e demo check script | codex | in-progress | agent/codex-C6 | scripts/e2e-demo-check.js | run it | all PASS |
+| C7 | presenter step API | codex | in-progress | agent/codex-C7 | src/presenter/**, server routes | npm test | v2.3 |
+| C8 | README + DEMO-SCRIPT drafts | codex | in-progress | agent/codex-C8 | README.md, docs/DEMO-SCRIPT.md | read | |

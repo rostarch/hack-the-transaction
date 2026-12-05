@@ -141,3 +141,9 @@ Cash-out policy: when a player at level `hold` cashes out, casino calls `payment
   `GET /api/scale/report` → printable HTML red-team report (text/html; Content-Disposition inline).
 - `GET /api/presenter` → `{act:"floor"|"table"|"journey"|"scale", playerId|null}`; `POST /api/presenter {act, playerId?}` sets it and broadcasts SSE `presenter` event (same data). UI follows it.
 - `/join` → public/join.html: phone page. Name → `POST /api/session {name, depositEur:100, tableId:"t1"}` → seat; listens to SSE; bets €10 on `round_start`; Hit/Stand buttons on own `turn`; shows own cards + dealer cards; Leave = cashout.
+
+## v2.3 — Manual presenter steps (never timed)
+Steps (ordered): `floor_calm`, `marco_flagged`, `table`, `journey_deposit`, `journey_signals` (sub-steps: one per signal), `journey_hold`, `stripe_hold`, `obp_trail`, `scale`, `scale_fixed`.
+`GET /api/presenter` → `{index, step, act:"floor"|"table"|"journey"|"scale", sub, playerId, total}`. `POST /api/presenter/next` / `POST /api/presenter/prev` move one step (journey_signals
+advances `sub` through the journey's signal steps before moving on), `POST /api/presenter {index|step|act, playerId?}` jumps. Every change broadcasts SSE `presenter` with the same object.
+playerId defaults to the most suspicious player (else marco_92). Reset (`/api/reset`) sets index 0. Nothing advances on a timer.
