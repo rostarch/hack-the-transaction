@@ -24,6 +24,7 @@
 | C12 | legit signals only + 3-seed tests + DEMO-SCRIPT beats (codex) | codex | in-progress | agent/codex-C12 | src/detector/*, test/*, docs/DEMO-SCRIPT.md | test | |
 | C13 | adjustable live detector: /api/detector/config + sweep (codex, backend only) | codex | in-progress | agent/codex-C13 | src/detector/*, src/server.js, test/*, interfaces/CONTRACT.md | test | |
 | C14 | detector lab: continuous auto-tuning arms race src/lab (codex, backend only) | codex | in-progress | agent/codex-C14 | src/lab/*, test/lab.test.js, src/server.js (lab routes only) | test | |
+| C15 | Lab page UI /lab (codex, user-approved 14:40) | codex | in-progress | agent/codex-C15 | public/lab/*, public/index.html nav link, src/server.js route | screenshot | |
 | C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | done | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
 
 ## C9 brief
