@@ -202,7 +202,9 @@ function beat2Chart(bus) {
   const NS = 'http://www.w3.org/2000/svg';
   const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
   function draw() {
-    const data = [...rounds.values()].filter((r) => r.marco != null).slice(-16);
+    // presentation: example rounds (Marco spikes when the deck is hot), scrolling so it always moves
+    const EX = [[0,1,1.1],[0.5,1,1.2],[3,3.5,1.1],[3.6,4,1.3],[1,1,1.2],[-1,1,1],[0,1,1.1],[2.8,3,1.2],[4,4,1.1],[3.2,3.5,1.3],[0.4,1,1.2],[-0.5,1,1],[1.2,1.5,1.1],[3.8,4,1.2],[2.5,3,1.1],[0,1,1.2]];
+    const data = Array.from({ length: 16 }, (_, i) => { const e = EX[(i + exOff) % EX.length]; return { tc: e[0], marco: e[1], others: [e[2]] }; });
     svg.innerHTML = '';
     const X0 = 70, X1 = 630, Y0 = 20, Y1 = 290, N = Math.max(10, data.length), cw = (X1 - X0) / N;
     if (!data.length) { mk('text', { x: 320, y: 160, 'text-anchor': 'middle' }, 'Waiting for marco_92 to place a bet…'); return; }
@@ -220,6 +222,8 @@ function beat2Chart(bus) {
     mk('text', { x: X0 - 12, y: Y1, 'text-anchor': 'end' }, '0');
     mk('text', { x: X1, y: Y1 + 34, 'text-anchor': 'end' }, 'bet vs his usual bet · one column per round →');
   }
+  let exOff = 0;
+  setInterval(() => { exOff++; draw(); }, 1600);
   draw();
 }
 
