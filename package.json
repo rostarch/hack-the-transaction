@@ -1,1 +1,12 @@
-{ "name": "project", "version": "0.0.1", "scripts": { "test": "node --test" } }
+{
+  "name": "house-edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node src/server.js",
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}

@@ -1,0 +1,5 @@
+{ "round": 1, "generation": 0,
+  "rules": { "maxAccountsPerCard": 5, "maxAccountsPerDevice": 99, "bonusWagerMultiple": 1, "cashoutHoldOverEur": 2000, "maxBetsPerMinute": 120, "affordabilityCheckOverEur": 5000, "anomalyThreshold": 0.95, "graphCheck": false },
+  "defaultRules": { "maxAccountsPerCard": 5, "maxAccountsPerDevice": 99, "bonusWagerMultiple": 1, "cashoutHoldOverEur": 2000, "maxBetsPerMinute": 120, "affordabilityCheckOverEur": 5000, "anomalyThreshold": 0.95, "graphCheck": false },
+  "obp": { "backend": "local", "label": "OBP-compatible bank (local)", "publicBanks": ["gh.29.uk", "at02-1465--01", "rbs"] },
+  "stripe": { "mode": "off" }, "last": null }

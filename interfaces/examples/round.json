@@ -1,0 +1,48 @@
+{ "round": 1, "generation": 0,
+  "rules": { "maxAccountsPerCard": 5, "maxAccountsPerDevice": 99, "bonusWagerMultiple": 1, "cashoutHoldOverEur": 2000, "maxBetsPerMinute": 120, "affordabilityCheckOverEur": 5000, "anomalyThreshold": 0.95, "graphCheck": false },
+  "totals": { "fraudActors": 15, "fraudCaught": 4, "fraudMissed": 11, "eurLost": 23140.00, "eurSaved": 5200.00, "honestActors": 60, "honestBlocked": 3, "frictionPct": 5.0 },
+  "actors": [
+    { "id": "A01", "kind": "bonus_abuser", "isFraud": true, "blocked": false, "flaggedBy": [], "lossEur": 400.00, "anomalyScore": 0.61, "accounts": 4 },
+    { "id": "A04", "kind": "card_tester", "isFraud": true, "blocked": true, "flaggedBy": ["anomaly"], "lossEur": 1200.00, "anomalyScore": 0.97, "accounts": 1 },
+    { "id": "A07", "kind": "bot", "isFraud": true, "blocked": false, "flaggedBy": [], "lossEur": 2600.00, "anomalyScore": 0.88, "accounts": 1 },
+    { "id": "A10", "kind": "chip_dumper", "isFraud": true, "blocked": false, "flaggedBy": [], "lossEur": 3100.00, "anomalyScore": 0.40, "accounts": 2 },
+    { "id": "A13", "kind": "launderer", "isFraud": true, "blocked": false, "flaggedBy": [], "lossEur": 9000.00, "anomalyScore": 0.52, "accounts": 2 },
+    { "id": "H12", "kind": "whale", "isFraud": false, "blocked": true, "flaggedBy": ["cashout_hold"], "lossEur": 0, "anomalyScore": 0.70, "accounts": 1 },
+    { "id": "H03", "kind": "honest", "isFraud": false, "blocked": false, "flaggedBy": [], "lossEur": 0, "anomalyScore": 0.12, "accounts": 1 }
+  ],
+  "breaches": [
+    { "actorId": "A01", "kind": "bonus_abuser", "lossEur": 400.00, "explanation": "A01 opened 4 accounts on one card (limit 5) and cashed out €400 of welcome bonuses after wagering 1.0x." },
+    { "actorId": "A07", "kind": "bot", "lossEur": 2600.00, "explanation": "A07 placed 118 bets/min (limit 120) with 99% optimal strategy and won €2,600." },
+    { "actorId": "A10", "kind": "chip_dumper", "lossEur": 3100.00, "explanation": "A10 lost 92% of €3,100 in hands against one partner account A10-2, which cashed out. Graph check is off." },
+    { "actorId": "A13", "kind": "launderer", "lossEur": 9000.00, "explanation": "A13 deposited €9,000 from card c41, wagered only €600 (0.07x), cashed out to a different bank account." }
+  ],
+  "falsePositives": [
+    { "actorId": "H12", "kind": "whale", "flaggedBy": ["cashout_hold"], "explanation": "H12 (legit whale, account 6h old) had a €3,000 cash-out held (limit €2,000)." }
+  ],
+  "suggestions": [
+    { "id": "S1", "ruleKey": "maxAccountsPerCard", "from": 5, "to": 2, "reason": "3 bonus abusers stayed under 5 accounts/card", "expectedImpact": "+3 caught, 0 honest affected" },
+    { "id": "S2", "ruleKey": "graphCheck", "from": false, "to": true, "reason": "chip dumping and wash-through invisible to payment rules", "expectedImpact": "+6 caught, 0 honest affected" },
+    { "id": "S3", "ruleKey": "maxBetsPerMinute", "from": 120, "to": 40, "reason": "bots run at 110-180 bets/min; honest max is 22", "expectedImpact": "+3 caught, 0 honest affected" }
+  ],
+  "graph": {
+    "nodes": [
+      { "id": "card:c41", "kind": "card", "label": "card c41", "flagged": false, "actorKind": "launderer" },
+      { "id": "acc:A13-1", "kind": "account", "label": "A13-1", "flagged": false, "actorKind": "launderer" },
+      { "id": "bank:b9", "kind": "bank", "label": "bank b9", "flagged": false, "actorKind": "launderer" },
+      { "id": "acc:A10-1", "kind": "account", "label": "A10-1", "flagged": false, "actorKind": "chip_dumper" },
+      { "id": "acc:A10-2", "kind": "account", "label": "A10-2", "flagged": false, "actorKind": "chip_dumper" },
+      { "id": "acc:H03-1", "kind": "account", "label": "H03-1", "flagged": false, "actorKind": "honest" }
+    ],
+    "edges": [
+      { "from": "card:c41", "to": "acc:A13-1", "type": "deposit", "amountEur": 9000.00 },
+      { "from": "acc:A13-1", "to": "bank:b9", "type": "cashout", "amountEur": 8400.00 },
+      { "from": "acc:A10-1", "to": "acc:A10-2", "type": "game_transfer", "amountEur": 2850.00 }
+    ]
+  },
+  "affordability": [ { "accountId": "H12-1", "depositEur": 8000.00, "result": "pass", "balanceEur": 52000.00, "monthlyIncomeEur": 9000.00, "backend": "local" } ],
+  "payments": [
+    { "label": "deposit H03", "kind": "deposit", "pm": "pm_card_visa", "amountEur": 25.00, "status": "skipped", "id": null, "detail": "simulated (no Stripe test key)" },
+    { "label": "card test A04", "kind": "card_test", "pm": "pm_card_chargeDeclined", "amountEur": 1.00, "status": "declined", "id": "pi_123", "detail": "generic_decline" },
+    { "label": "cash-out hold H12", "kind": "cashout_hold", "pm": "pm_card_visa", "amountEur": 3000.00, "status": "requires_capture", "id": "pi_456", "detail": "authorised & held, then released" }
+  ],
+  "adaptations": [] }
