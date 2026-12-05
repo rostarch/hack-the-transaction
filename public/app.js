@@ -71,7 +71,7 @@ function apply(e) {
     case 'suspicion': S.susp[d.playerId] = d; dirty.panel = dirty.kpi = dirty.focus = true; if (tid || d.tableId) dirty.tables.add(tid || d.tableId); kick(); return;
     case 'alert': S.alerts.unshift({ ...d, t: e.t, wall: new Date().toTimeString().slice(0, 5) }); S.alerts.length = Math.min(S.alerts.length, 30); dirty.panel = true; kick(); return;
     case 'payment': cage(d); moneyLine(d); return;
-    case 'presenter': setAct(d.act, d.playerId || null, true); return;
+    case 'presenter': Story.remote(d); return;
     case 'hold': if (d.amountEur) Ambient.held('HELD ' + eur(d.amountEur)); S.holds.unshift({ ...d, t: e.t }); dirty.panel = dirty.kpi = true; kick(); return;
     default: return;
   }
@@ -82,11 +82,12 @@ function apply(e) {
 /* ---------- floor plan ---------- */
 function ensureTables() {
   FloorPlan.build($('plan'), S.order.map((id) => ({ id, name: S.tbl[id]?.name })), {
-    onSeat: (pid) => setAct('table', pid),
-    onTable: (tid) => { const t = S.tbl[tid]; if (!t) return; const ps = t.seats.filter(Boolean).sort((a, b) => (S.susp[b.playerId]?.score || 0) - (S.susp[a.playerId]?.score || 0)); if (ps[0]) setAct('table', ps[0].playerId); },
+    onSeat: (pid) => Story.jump('table', pid),
+    onTable: (tid) => { const t = S.tbl[tid]; if (!t) return; const ps = t.seats.filter(Boolean).sort((a, b) => (S.susp[b.playerId]?.score || 0) - (S.susp[a.playerId]?.score || 0)); if (ps[0]) Story.jump('table', ps[0].playerId); },
   });
   dirty.plan = true; kick();
 }
+const FOCUS = () => Story.focus();
 const suspects = () => Object.values(S.susp).sort((a, b) => b.score - a.score);
 
 /* ---------- acts: floor · table · journey · scale — one page, presenter-driven, 300ms cross-fade ---------- */
@@ -98,7 +99,6 @@ async function setAct(act, pid = null, remote = false) {
   if ((act === 'table' || act === 'journey') && !pid) return;
   if (act === 'scale' || act === 'floor') pid = null;
   if (act === ACT.act && pid === ACT.pid) return;
-  if (!remote) post('/api/presenter', { act, playerId: pid });
   const seq = ++ACT.seq, old = ACT.el, oldView = ACT.view;
   Object.assign(ACT, { act, pid, view: null, el: null }); document.body.dataset.act = act;
   if (old) { old.classList.remove('on'); setTimeout(() => { try { oldView && oldView.destroy(); } catch {} old.remove(); }, 320); }
@@ -107,7 +107,7 @@ async function setAct(act, pid = null, remote = false) {
   let mod; try { mod = await import(MOD[act]); } catch { if (seq === ACT.seq) { ACT.act = null; setAct('floor', null, remote); } return; } // scale.js may not exist yet
   if (seq !== ACT.seq) return;
   const el = document.createElement('div'); el.className = 'act-view'; $('stage').appendChild(el);
-  const onClose = () => setAct('floor');
+  const onClose = () => Story.go(0);
   try {
     ACT.view = act === 'table' ? mod.mountTable(el, { playerId: pid, getState: () => ({ tbl: S.tbl, susp: S.susp, cnt: S.cnt }), onClose })
       : act === 'journey' ? mod.mountJourney(el, { playerId: pid, onClose }) : mod.mountScale(el, { onClose });
@@ -115,6 +115,81 @@ async function setAct(act, pid = null, remote = false) {
   ACT.el = el; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   setTimeout(() => { if (ACT.seq === seq) Ambient.pause(true); }, 320);
 }
+
+/* ---------- presenter story: manual steps only (→/Space next, ← back). Nothing here runs on a timer. ----------
+   Steps follow CONTRACT v2.3. We drive locally and broadcast with POST /api/presenter {act, playerId, step, index, sub};
+   other screens follow via SSE `presenter`. The simulation keeps running underneath every step. */
+const STEPS = [
+  { step: 'floor_calm', act: 'floor' }, { step: 'marco_flagged', act: 'floor' }, { step: 'table', act: 'table' },
+  { step: 'journey_deposit', act: 'journey' }, { step: 'journey_signals', act: 'journey' }, { step: 'journey_hold', act: 'journey' },
+  { step: 'stripe_hold', act: 'journey' }, { step: 'obp_trail', act: 'journey' }, { step: 'scale', act: 'scale' }, { step: 'scale_fixed', act: 'scale' },
+];
+const Story = (() => {
+  let i = 0, sub = 0, pid = null, quietUntil = 0;
+  const jcache = {};
+  const signals = (j) => (j?.steps || []).filter((s) => s.kind === 'signal');
+  async function journey(p) {
+    if (!p) return null; if (jcache[p]) return jcache[p];
+    try { const r = await fetch(`/api/journey/${encodeURIComponent(p)}`); if (r.ok) return (jcache[p] = await r.json()); } catch {}
+    return null;
+  }
+  const who = () => pid || topSuspect()?.playerId || 'p_marco_92';
+  const nm = (p) => S.players[p]?.name || S.susp[p]?.name || String(p || '').replace(/^p_/, '');
+  const handT = (h) => `hand ${h ?? 0}`;
+  function li(cls, t, b, sp) { return `<li class="${cls}"><time>${esc(t)}</time><div><b>${esc(b)}</b>${sp ? `<span>${esc(sp)}</span>` : ''}</div></li>`; }
+  async function paint() {
+    const st = STEPS[i], el = $('story'), p = who();
+    $('stepN').textContent = `${i + 1} / ${STEPS.length}`;
+    document.body.dataset.step = st.step; markAll();
+    if (st.step === 'floor_calm' || st.act === 'table' || st.act === 'scale') { el.classList.add('off'); return; }
+    let html = '';
+    if (st.step === 'marco_flagged') {
+      const s = S.susp[p], r = (s?.reasons || []).slice().sort((a, b) => b.strength - a.strength)[0];
+      html = `<span class="cap">Flagged · ${esc(tno(s?.tableId || S.players[p]?.tableId))} · risk ${Math.round(s?.score || 0)}</span><h3>${esc(nm(p))} <em>plays too well</em>.</h3>${r ? `<ol>${li('amber', 'why', r.label)}</ol>` : ''}`;
+    } else {
+      const j = await journey(p); if (STEPS[i] !== st) return;
+      const steps = j?.steps || [], dep = steps.find((s) => s.kind === 'deposit'), hold = steps.find((s) => s.kind === 'hold'), sig = signals(j);
+      const k = STEPS.findIndex((x) => x.step === st.step), atLeast = (name) => k >= STEPS.findIndex((x) => x.step === name);
+      const rows = [];
+      if (dep) rows.push(li('', handT(dep.hand), dep.title, dep.detail));
+      if (atLeast('journey_signals')) sig.slice(0, st.step === 'journey_signals' ? sub + 1 : sig.length).forEach((g) => rows.push(li('amber', handT(g.hand), g.title, g.detail)));
+      if (atLeast('journey_hold') && hold) rows.push(li('red', handT(hold.hand), hold.title, hold.detail));
+      if (atLeast('stripe_hold') && hold?.stripe) rows.push(li('red', 'stripe', 'Authorised, not captured', hold.stripe.paymentIntentId));
+      if (atLeast('obp_trail') && (hold?.obp || dep?.obp)) { const o = hold?.obp || dep.obp; rows.push(li('', 'OBP', `${o.bankId} → ${o.counterpartyBankId || '—'}`, o.transactionIds?.length ? `${o.transactionIds.length} sandbox transfer(s)` : 'transfer not sent')); }
+      const head = { journey_deposit: 'It starts with <em>a deposit</em>.', journey_signals: `Signal ${Math.min(sub + 1, sig.length || 1)} of ${sig.length || 1}: <em>not a person</em>.`,
+        journey_hold: 'The cash-out <em>is held</em>.', stripe_hold: 'Stripe: <em>authorised, not captured</em>.', obp_trail: 'The money trail <em>stops here</em>.' }[st.step];
+      html = `<span class="cap">Journey · ${esc(nm(p))}</span><h3>${head}</h3><ol>${rows.join('')}</ol>`;
+    }
+    el.innerHTML = html; el.classList.remove('off');
+  }
+  async function apply(broadcast) {
+    const st = STEPS[i], p = who();
+    if (st.act !== 'table' && st.act !== 'journey') await setAct(st.act); else await setAct(st.act, p);
+    if (broadcast) { quietUntil = Date.now() + 1500; post('/api/presenter', { act: st.act, playerId: st.act === 'floor' && st.step === 'floor_calm' ? null : p, step: st.step, index: i, sub }); }
+    paint();
+  }
+  async function next() {
+    if (STEPS[i].step === 'journey_signals') { const n = signals(await journey(who())).length; if (sub + 1 < n) { sub++; return apply(true); } }
+    if (i < STEPS.length - 1) { i++; sub = 0; if (i === 1) pid = topSuspect()?.playerId || null; return apply(true); }
+  }
+  async function prev() {
+    if (STEPS[i].step === 'journey_signals' && sub > 0) { sub--; return apply(true); }
+    if (i > 0) { i--; if (STEPS[i].step === 'journey_signals') sub = Math.max(0, signals(await journey(who())).length - 1); return apply(true); }
+  }
+  function go(n, p) { i = Math.max(0, Math.min(STEPS.length - 1, n)); sub = 0; if (p) pid = p; else if (i === 0) pid = null; return apply(true); }
+  /* follow another screen (or the v2.3 server). Echoes of our own POST are ignored briefly. */
+  function remote(d) {
+    if (!d || Date.now() < quietUntil) return;
+    let n = d.step ? STEPS.findIndex((x) => x.step === d.step) : typeof d.index === 'number' ? d.index : -1;
+    if (n < 0) { setAct(d.act, d.playerId || null, true); n = STEPS.findIndex((x) => x.act === d.act); if (n < 0) return; }
+    i = n; sub = d.sub || 0; if (d.playerId) pid = d.playerId; apply(false);
+  }
+  /* direct jumps (F/T/J/S, clicks on seats) keep the step counter honest */
+  const jump = (act, p) => go(STEPS.findIndex((x) => x.act === act), p);
+  const focus = () => (STEPS[i].step === 'marco_flagged' ? who() : null);
+  return { next, prev, go, jump, remote, paint, focus };
+})();
+$('stNext').onclick = () => Story.next(); $('stPrev').onclick = () => Story.prev();
 
 /* ---------- money lines: every payment draws itself on the floor ---------- */
 function seatOf(pid) {
@@ -154,7 +229,7 @@ function paintPanel() {
       <span class="wn">${esc(s.name)}</span><span class="wt">${esc(tno(s.tableId || S.players[s.playerId]?.tableId))}</span>
       ${spark(s.history)}<span class="ws">${Math.round(s.score)}</span><span class="wl">${s.level}</span></div>`).join('')
       : '<div class="empty-note">No one is being watched.</div>';
-    w.querySelectorAll('.wrow').forEach((n) => (n.onclick = () => setAct('table', n.dataset.p)));
+    w.querySelectorAll('.wrow').forEach((n) => (n.onclick = () => Story.jump('table', n.dataset.p)));
     const r = top[0] && (top[0].reasons || []).slice().sort((a, b) => b.strength - a.strength)[0];
     $('watchWhy').textContent = r ? `${top[0].name}: ${r.label.charAt(0).toLowerCase() + r.label.slice(1)}${/[.!?]$/.test(r.label) ? '' : '.'}` : '';
     $('watchN').textContent = top.length ? `${top.length} of ${Object.keys(S.susp).length} scored` : '';
@@ -175,7 +250,7 @@ function paintSpeed() { document.documentElement.style.setProperty('--anim', (S.
 
 function flush() {
   raf = 0;
-  if (dirty.tables.size || dirty.plan || dirty.panel) { FloorPlan.update(S, {}); dirty.plan = false; if (ACT.act === 'table' && ACT.view) ACT.view.update(); }
+  if (dirty.tables.size || dirty.plan || dirty.panel) { FloorPlan.update(S, { focus: FOCUS() }); dirty.plan = false; if (ACT.act === 'table' && ACT.view) ACT.view.update(); }
   dirty.tables.clear();
   if (dirty.panel) { dirty.panel = false; paintPanel(); }
   if (dirty.kpi) { dirty.kpi = false; paintKpi(); paintSpeed(); }
@@ -189,13 +264,15 @@ const toggleLegend = () => ($('legend').hidden = !$('legend').hidden);
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') { setAct('floor'); $('legend').hidden = true; }
-  else if (k === 'f') setAct('floor');
-  else if (k === 't' || k === 'j') { const s = topSuspect(); if (s) setAct(k === 't' ? 'table' : 'journey', s.playerId); }
-  else if (k === 's') setAct('scale');
-  else if (k === 'w') { if (ACT.act !== 'floor') setAct('floor'); FloorPlan.setClose((close = !close)); }
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); Story.next(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); Story.prev(); }
+  else if (k === 'escape') { Story.go(0); $('legend').hidden = true; }
+  else if (k === 'f') Story.go(0);
+  else if (k === 't' || k === 'j') { const s = topSuspect(); if (s) Story.jump(k === 't' ? 'table' : 'journey', s.playerId); }
+  else if (k === 's') Story.jump('scale');
+  else if (k === 'w') { if (ACT.act !== 'floor') Story.go(0); FloorPlan.setClose((close = !close)); }
   else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(10); else if (k === '3') setSpeed(50);
-  else if (k === 'r') { if (ACT.act === 'journey') return; /* journey.js: R = replay */ setAct('floor'); post('/api/reset', { seed: 7 }); }
+  else if (k === 'r') { if (ACT.act === 'journey') return; /* journey.js: R = replay */ Story.go(0); post('/api/reset', { seed: 7 }); }
   else if (e.key === '?') toggleLegend();
 });
 $('keys').onclick = toggleLegend;
@@ -212,7 +289,8 @@ async function pollTotals() { try { const sn = await (await fetch('/api/state'))
 (async function boot() {
   try { loadSnapshot(await (await fetch('/api/state')).json()); } catch {}
   Ambient.start($('amb')); loadSusp();
-  try { const pr = await (await fetch('/api/presenter')).json(); if (pr && pr.act) setAct(pr.act, pr.playerId || null, true); } catch {}
+  try { const pr = await (await fetch('/api/presenter')).json(); if (pr && (pr.act || pr.step)) Story.remote(pr); } catch {}
+  Story.paint();
   setInterval(() => { if (ACT.act === 'journey' && ACT.view) ACT.view.update(); }, 4000);
   const es = new EventSource('/api/stream');
   es.onmessage = (m) => { try { apply(JSON.parse(m.data)); } catch {} };

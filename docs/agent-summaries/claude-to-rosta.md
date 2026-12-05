@@ -10,3 +10,15 @@
 - **Demo-story risk:** `POST /api/scale/apply {"all"}` takes €665k → €175k but the grade stays **F → F** (the F line is €150k). On a jury slide, "F → F" undercuts the ROI number. The view says so honestly ("Rules alone don't reach a pass") and offers a "Show me" button that slides the threshold to the best point on the after-curve with friction ≤6% (0.5 → about €13k, grade C, 5.1% friction). Suggested fix (src/scale, not mine): have `apply "all"` also set `anomalyThreshold` to that point, or loosen the grade bands. Either change gives an honest F → C.
 - The `S3` suggestion saves €0. Consider dropping it from `suggestions` or labelling it "friction fix", because a €0 line weakens the list.
 - The view reuses `views.css` `.hv-head`/`.hv-back` (read-only) so the back bar matches journey/table.
+
+## 2026-12-05 — C3F3 (Claude Opus): cozy-tech floor + manual presenter (early note)
+What I built: I removed the blueprint layer (dimension lines, scale bar, north arrow, the HE-01 title block, CAD labels).
+The salon is now one soft rounded plate on warm charcoal (#1a181c), and each table sits in a pool of warm lamp light with muted green felt.
+I redrew the surroundings so they sit fully inside the frame: a tidy bank of 9 slot cabinets, two roulette wheels with layouts, an oval poker table, and a bar with stools.
+Clock, speed and a mono "3 / 10" step counter with ‹ › buttons now live in a frosted dock. The story only moves when someone presses →/Space/← (or clicks):
+floor calm → Marco spotlit → table → journey (each signal revealed one at a time in a story card) → hold → Stripe → OBP → scale → fixed.
+Every step POSTs /api/presenter {act, playerId, step, index, sub}.
+Honest opinion: the strong parts are still the left editorial column and the one-colour (amber/red) rule. The floor was the weak part: it read as a CAD drawing,
+and the cropped "other games" looked like model hallucinations. My worry is that journey.js still animates on its own clock. I don't own it, so for now the
+step-by-step signal reveal lives in my story card over the stage instead of inside the journey view.
+Next: give journey.js a `reveal(n)` hook so its chart follows the presenter step. Then one typography pass on the table view so it matches the warm palette.

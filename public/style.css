@@ -68,10 +68,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .plan .layout{fill:#252a27;stroke:rgba(255,240,225,.06)}.plan .layout-line{stroke:rgba(255,240,225,.06)}
 .plan .poker{fill:#262329;stroke:rgba(255,240,225,.08)}.plan .poker-in{fill:#252a27}
 .plan .chair{fill:#2c2830}
-.plan .bar{fill:#2d2830;stroke:rgba(255,240,225,.1)}.plan .cup{fill:rgba(255,214,160,.22)}
+.plan .bar{fill:#38323b;stroke:rgba(255,240,225,.12)}.plan .cup{fill:rgba(255,214,160,.22)}
 /* the salon */
 .plan .room-shadow{fill:rgba(0,0,0,.28);filter:blur(14px)}
-.plan .room{fill:#211e23}
+.plan .room{fill:#232025}
 .plan .rim{fill:none;stroke:#3a353e;stroke-width:6;stroke-linecap:round}
 .plan .mat{fill:rgba(255,214,160,.16)}
 .plan .cage-wall{fill:none;stroke:#3a353e;stroke-width:4;stroke-linecap:round}

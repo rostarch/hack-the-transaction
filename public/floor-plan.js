@@ -117,7 +117,7 @@
     const grad = (id, col) => { const r = mk('radialGradient', { id }, defs); mk('stop', { offset: '0', 'stop-color': col, 'stop-opacity': '.55' }, r); mk('stop', { offset: '1', 'stop-color': col, 'stop-opacity': '0' }, r); };
     grad('bAmber', '#e8a33d'); grad('bRed', '#e5484d');
     const lamp = mk('radialGradient', { id: 'lamp' }, defs); // warm light pooling over each table
-    [[0, '.20'], [0.55, '.07'], [1, '0']].forEach(([o, a]) => mk('stop', { offset: o, 'stop-color': '#ffd6a0', 'stop-opacity': a }, lamp));
+    [[0, '.26'], [0.5, '.09'], [1, '0']].forEach(([o, a]) => mk('stop', { offset: o, 'stop-color': '#ffd6a0', 'stop-opacity': a }, lamp));
     const sh = mk('filter', { id: 'soft', x: '-20%', y: '-20%', width: '140%', height: '150%' }, defs);
     mk('feDropShadow', { dx: 0, dy: 10, stdDeviation: 14, 'flood-color': '#000', 'flood-opacity': '.35' }, sh);
     surroundings(mk('g', { class: 'dimmed' }, svg));
