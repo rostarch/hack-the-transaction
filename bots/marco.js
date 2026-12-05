@@ -8,7 +8,8 @@ import { rankValue } from './strategy.js';
 
 const name = 'marco_92';
 const depositEur = 2500;
-const cashoutTargetCents = depositEur * 180;
+const depositCents = depositEur * 100;
+const cashoutTargetCents = depositCents * 18 / 10;
 const shoeSize = 312;
 const requestTimeoutMs = 10000;
 const speeds = [1, 10, 50];
@@ -187,14 +188,21 @@ async function run({ url, tableId, hands, port }) {
             balanceCents = toCents(data.balance) ?? 0;
             return;
           }
-          if (result.status !== 409 && result.status < 500) {
+          if (result.status !== 409) {
             console.error(`Session creation failed (HTTP ${result.status})`);
             process.exitCode = 1;
             shutdown();
             return;
           }
-        } catch {
+        } catch (error) {
           if (signal.aborted) return;
+          // The API has no idempotency key. A refused connection sent no deposit.
+          if (error.cause?.code !== 'ECONNREFUSED') {
+            console.error('Session creation could not be confirmed');
+            process.exitCode = 1;
+            shutdown();
+            return;
+          }
         }
         await sleep(delay, undefined, { signal });
         delay = Math.min(delay * 2, 5000);
@@ -267,7 +275,7 @@ async function run({ url, tableId, hands, port }) {
     currentSeed = data.seed ?? currentSeed;
     latestTime = data.t ?? latestTime;
     const table = Array.isArray(data.tables) && data.tables.find(item => item?.id === tableId);
-    if (table) {
+    if (table && !finished) {
       if (typeof table.shoe?.shoeId === 'string' && table.shoe.shoeId !== shoeId) {
         brain.runningCount = 0;
         shoeId = table.shoe.shoeId;
@@ -321,7 +329,7 @@ async function run({ url, tableId, hands, port }) {
       join();
       return;
     }
-    if (eventTable !== tableId) return;
+    if (eventTable !== tableId || finished) return;
 
     if (type === 'shuffle' && typeof data.shoeId === 'string') {
       shoeId = data.shoeId;
@@ -348,6 +356,7 @@ async function run({ url, tableId, hands, port }) {
       if (amount * 100 > balanceCents) return;
       lastBetRound = roundId;
       thinkThen('bet', { amount }, response => {
+        if (response.roundId !== roundId || response.roundId === lastSettledRound) return;
         balanceCents = toCents(response.balance) ?? balanceCents;
         brain.lastBet = amount;
       });

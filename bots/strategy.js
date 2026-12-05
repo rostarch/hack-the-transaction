@@ -1,5 +1,5 @@
 // Dealer columns run from 2 through 10, then ace.
-// D doubles or hits, S doubles or stands, P splits.
+// D doubles or hits, S stands, H hits, P splits.
 const hard = {
   9: 'HDDDDHHHHH',
   10: 'DDDDDDDDHH',
