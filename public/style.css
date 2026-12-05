@@ -4,7 +4,7 @@
 html,body{height:100%;background:var(--bg);color:var(--ivory);font-family:var(--sans);font-size:13px;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .app{display:grid;grid-template-columns:64px 1fr 340px;grid-template-rows:84px 1fr;height:100vh;min-width:1280px}
-.eyebrow{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.eyebrow{white-space:nowrap;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:500}
 .num,h1,h2,h3{font-family:var(--serif);font-weight:500}
 
 /* rail */
@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .rail-foot{margin-top:auto}.help{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;color:var(--muted);font-size:11px}
 
 /* top */
-.top{display:flex;align-items:center;gap:40px;padding:0 28px;border-bottom:1px solid var(--line);background:linear-gradient(#0e0e10,#0b0b0c)}
+.top{grid-column:2/4;grid-row:1;display:flex;align-items:center;gap:40px;padding:0 28px;border-bottom:1px solid var(--line);background:linear-gradient(#0e0e10,#0b0b0c)}
 .brand h1{font-size:25px;letter-spacing:.02em;line-height:1}
 .brand .eyebrow{margin-top:7px;display:flex;align-items:center;gap:8px}
 .live{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:live 3.2s ease-in-out infinite}
@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .seg button.on{color:var(--gold);background:rgba(201,169,110,.08)}
 
 /* stage */
-.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#131315,#0b0b0c 75%)}
+.stage{grid-column:2;grid-row:2;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#131315,#0b0b0c 75%)}
 .view{position:absolute;inset:0}
 .floor-view{padding:16px 20px}
 .room{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:6px;height:100%;align-items:center;justify-items:center}
@@ -92,12 +92,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .card span{position:absolute;left:2px;top:2px}.card b{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-weight:400;font-size:11px;font-variant-emoji:text}
 .card.back{background:#16171a;border:1px solid rgba(201,169,110,.55);background-image:repeating-linear-gradient(45deg,transparent 0 2px,rgba(201,169,110,.2) 2px 3px),repeating-linear-gradient(-45deg,transparent 0 2px,rgba(201,169,110,.2) 2px 3px)}
 .card.back span,.card.back b{display:none}
-.card.in{animation:cardin .45s var(--ease) both}
+.card.in{animation:cardin var(--anim,450ms) var(--ease) both}
 .card.flip{animation:flip .5s var(--ease) both}
 @keyframes cardin{from{opacity:0;transform:translate(calc(var(--x) + var(--dx)),calc(var(--y) + var(--dy))) rotate(0) scale(.85)}to{opacity:1}}
 @keyframes flip{from{transform:translate(var(--x),var(--y)) rotate(var(--r)) scaleX(.1)}to{transform:translate(var(--x),var(--y)) rotate(var(--r)) scaleX(1)}}
 .chips{position:absolute;width:0;height:0}
-.stack{position:absolute;left:-7px;top:-7px;width:14px;height:14px;animation:chipin .5s var(--ease) both}
+.stack{position:absolute;left:-7px;top:-7px;width:14px;height:14px;animation:chipin var(--anim,450ms) var(--ease) both}
 .chip{position:absolute;left:0;width:14px;height:14px;border-radius:50%;background:#1b1b1e;border:1.5px solid var(--gold);box-shadow:inset 0 0 0 2px #1b1b1e,inset 0 0 0 3px rgba(201,169,110,.45)}
 .amt{position:absolute;left:-20px;width:40px;top:9px;text-align:center;font:600 9px var(--serif);color:var(--gold)}
 @keyframes chipin{from{opacity:0;transform:translate(var(--sx),var(--sy))}to{opacity:1}}
