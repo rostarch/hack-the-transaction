@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>House Edge</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="he-header">
+  <div><h1>House Edge</h1><div class="he-sub">fraud stress-test arena</div></div>
+  <div class="he-badges"><span class="he-badge" data-qa="obp-badge">OBP…</span><span class="he-badge" data-qa="stripe-badge">Payments…</span>
+  <span class="he-round">Round <b data-qa="round-no">0</b> <span data-qa="generation" class="he-dim">gen 0</span></span></div>
+</header>
+<main class="he-main">
+<section class="he-card he-wide"><div class="he-controls">
+  <button class="he-btn" data-qa="run-round">Run round</button>
+  <button class="he-btn he-ghost" data-qa="reset">Reset</button>
+  <span class="he-note" data-qa="notice"></span><span class="he-err" data-qa="error"></span></div></section>
+<section class="he-card he-wide"><h2>Scorecard</h2><div class="he-score" id="score"></div></section>
+<section class="he-card"><h2>Breaches</h2><div id="breaches"></div><h2>False positives</h2><div id="fps"></div></section>
+<section class="he-card"><h2>Suggested fixes</h2><div id="sugg"></div>
+  <button class="he-btn" data-qa="apply-all">Apply all</button></section>
+<section class="he-card"><h2>Rules</h2><table class="he-table" data-qa="rules-table"></table></section>
+<section class="he-card"><h2>Attacker adaptations</h2><div id="adapt"></div></section>
+<section class="he-card he-wide"><h2>Money flow</h2><svg data-qa="graph" class="he-graph" viewBox="0 0 900 360"></svg></section>
+<section class="he-card"><h2>Payments</h2><div id="pays"></div></section>
+<section class="he-card"><h2>Affordability checks</h2><div id="afford"></div></section>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>
