@@ -17,3 +17,4 @@
 | C6 | e2e demo check script | codex | in-progress | agent/codex-C6 | scripts/e2e-demo-check.js | run it | all PASS |
 | C7 | presenter step API | codex | in-progress | agent/codex-C7 | src/presenter/**, server routes | npm test | v2.3 |
 | C8 | README + DEMO-SCRIPT drafts | codex | in-progress | agent/codex-C8 | README.md, docs/DEMO-SCRIPT.md | read | |
+| C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | in-progress | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
