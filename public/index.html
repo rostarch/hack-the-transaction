@@ -1,27 +1,53 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>House Edge</title>
+<html lang="en"><head><meta charset="utf-8"><title>House Edge — Live Casino Floor</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<header class="he-header">
-  <div><h1>House Edge</h1><div class="he-sub">fraud stress-test arena</div></div>
-  <div class="he-badges"><span class="he-badge" data-qa="obp-badge">OBP…</span><span class="he-badge" data-qa="stripe-badge">Payments…</span>
-  <span class="he-round">Round <b data-qa="round-no">0</b> <span data-qa="generation" class="he-dim">gen 0</span></span></div>
-</header>
-<main class="he-main">
-<section class="he-card he-wide"><div class="he-controls">
-  <button class="he-btn" data-qa="run-round">Run round</button>
-  <button class="he-btn he-ghost" data-qa="reset">Reset</button>
-  <span class="he-note" data-qa="notice"></span><span class="he-err" data-qa="error"></span></div></section>
-<section class="he-card he-wide"><h2>Scorecard</h2><div class="he-score" id="score"></div></section>
-<section class="he-card"><h2>Breaches</h2><div id="breaches"></div><h2>False positives</h2><div id="fps"></div></section>
-<section class="he-card"><h2>Suggested fixes</h2><div id="sugg"></div>
-  <button class="he-btn" data-qa="apply-all">Apply all</button></section>
-<section class="he-card"><h2>Rules</h2><table class="he-table" data-qa="rules-table"></table></section>
-<section class="he-card"><h2>Attacker adaptations</h2><div id="adapt"></div></section>
-<section class="he-card he-wide"><h2>Money flow</h2><svg data-qa="graph" class="he-graph" viewBox="0 0 900 360"></svg></section>
-<section class="he-card"><h2>Payments</h2><div id="pays"></div></section>
-<section class="he-card"><h2>Affordability checks</h2><div id="afford"></div></section>
-</main>
-<script type="module" src="app.js"></script>
+<div class="app">
+  <nav class="rail">
+    <div class="mono">HE</div>
+    <button class="nav on" data-view="floor" title="Floor (F)">
+      <svg viewBox="0 0 24 24"><path d="M3 8h18a9 9 0 0 1-18 0z"/></svg><span>Floor</span></button>
+    <button class="nav" data-view="table">
+      <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="6"/><circle cx="12" cy="12" r="1.6"/></svg><span>Table</span></button>
+    <button class="nav" data-view="journey">
+      <svg viewBox="0 0 24 24"><path d="M5 19c0-6 14-2 14-9"/><circle cx="5" cy="19" r="1.6"/><circle cx="19" cy="9" r="1.6"/></svg><span>Journey</span></button>
+    <button class="nav" data-view="scale">
+      <svg viewBox="0 0 24 24"><path d="M6 19V12M12 19V6M18 19V10"/></svg><span>Scale</span></button>
+    <div class="rail-foot"><button class="help" id="helpBtn" title="Hotkeys">?</button></div>
+  </nav>
+
+  <header class="top">
+    <div class="brand"><h1>House Edge</h1><div class="eyebrow"><i class="live"></i>Live · Casino Floor</div></div>
+    <div class="kpis">
+      <div class="kpi"><div class="eyebrow">Players at tables</div><div class="num" id="kPlayers">0</div></div>
+      <div class="kpi"><div class="eyebrow">Gross gaming revenue · today</div><div class="num" id="kGgr">€0</div></div>
+      <div class="kpi"><div class="eyebrow">Money at risk</div><div class="num" id="kRisk">€0</div></div>
+      <div class="kpi"><div class="eyebrow">Cash-outs held</div><div class="num" id="kHeld">0 <small>· €0</small></div></div>
+    </div>
+    <div class="seg" id="speed"><button data-s="1">1×</button><button data-s="10">10×</button><button data-s="50">50×</button></div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="view floor-view" id="floor"><div class="room" id="room"></div></section>
+    <section class="view soon" id="soon" hidden><div class="eyebrow">Coming soon</div><h2>Coming in the next act</h2><p>This room of the club is still being prepared.</p></section>
+    <aside class="focus" id="focus" aria-hidden="true"></aside>
+    <div class="legend" id="legend" hidden>
+      <div><kbd>F</kbd> floor</div><div><kbd>T</kbd> most suspicious</div><div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> speed</div>
+      <div><kbd>R</kbd> reset (seed 7)</div><div><kbd>Esc</kbd> close</div>
+    </div>
+  </main>
+
+  <aside class="side">
+    <div class="panel-h"><h3>Watchlist</h3><span class="eyebrow">Top 5 by score</span></div>
+    <div id="watch" class="watch"></div>
+    <div class="panel-h"><h3>Alerts</h3></div>
+    <div id="alerts" class="feed"></div>
+    <div class="panel-h"><h3>Held cash-outs</h3></div>
+    <div id="holds" class="feed holds"></div>
+  </aside>
+</div>
+<script src="app.js"></script>
 </body></html>
