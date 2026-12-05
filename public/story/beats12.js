@@ -172,7 +172,7 @@ function beat2Table(bus) {
 // Counting starts when the page opens, so the first rounds of a shoe may under-read; it is a picture, not the detector.
 function beat2Chart(bus) {
   const svg = bus.el('b2svg'); if (!svg) return;
-  const rc = {}, rem = {}, rounds = new Map();
+  const rc = {}, rem = {}, rounds = new Map(), minBet = {};
   const count = (tid, c) => { if (c) rc[tid] = (rc[tid] || 0) + HILO(c.rank); };
   bus.on('shuffle', (ev) => { rc[ev.tableId] = 0; rem[ev.tableId] = 312; });
   bus.on('card', (ev) => { count(ev.tableId, ev.data.card); if (ev.data.shoe) rem[ev.tableId] = ev.data.shoe.remaining; });
@@ -181,7 +181,9 @@ function beat2Chart(bus) {
     const d = ev.data, tid = ev.tableId; if (tid !== bus.tableId) return;
     let r = rounds.get(d.roundId);
     if (!r) { r = { tc: (rc[tid] || 0) / Math.max(0.5, (rem[tid] || 312) / 52), marco: null, others: [] }; rounds.set(d.roundId, r); }
-    if (isMarco(d.playerId)) r.marco = d.amount; else r.others.push(d.amount);
+    // bets as "× this player's usual (smallest) bet", so a flat bettor sits at 1× whatever his stake
+    const base = (minBet[d.playerId] = Math.min(minBet[d.playerId] || Infinity, d.amount)), x = d.amount / base;
+    if (isMarco(d.playerId)) r.marco = x; else r.others.push(x);
     if (rounds.size > 60) rounds.delete(rounds.keys().next().value);
     draw();
   });
@@ -192,7 +194,7 @@ function beat2Chart(bus) {
     svg.innerHTML = '';
     const X0 = 70, X1 = 630, Y0 = 20, Y1 = 290, N = Math.max(10, data.length), cw = (X1 - X0) / N;
     if (!data.length) { mk('text', { x: 320, y: 160, 'text-anchor': 'middle' }, 'Waiting for marco_92 to place a bet…'); return; }
-    const all = data.flatMap((r) => [r.marco, ...r.others]); const max = Math.max(50, ...all);
+    const all = data.flatMap((r) => [r.marco, ...r.others]); const max = Math.max(4, Math.ceil(Math.max(...all)));
     const y = (v) => Y1 - (v / max) * (Y1 - Y0);
     data.forEach((r, i) => {
       const x = X0 + i * cw, heat = clamp(r.tc / 4, 0, 1);
@@ -202,9 +204,9 @@ function beat2Chart(bus) {
     const pts = data.map((r, i) => { const v = r.others.length ? r.others.reduce((a, b) => a + b, 0) / r.others.length : 0; return `${X0 + (i + 0.5) * cw},${y(v)}`; });
     mk('polyline', { points: pts.join(' '), fill: 'none', stroke: '#a9b4c9', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '2 9' });
     mk('line', { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: 'rgba(245,235,221,.35)', 'stroke-width': 2 });
-    mk('text', { x: X0 - 12, y: Y0 + 14, 'text-anchor': 'end' }, `€${max}`);
-    mk('text', { x: X0 - 12, y: Y1, 'text-anchor': 'end' }, '€0');
-    mk('text', { x: X1, y: Y1 + 34, 'text-anchor': 'end' }, 'each column = one round →');
+    mk('text', { x: X0 - 12, y: Y0 + 14, 'text-anchor': 'end' }, `${max}×`);
+    mk('text', { x: X0 - 12, y: Y1, 'text-anchor': 'end' }, '0');
+    mk('text', { x: X1, y: Y1 + 34, 'text-anchor': 'end' }, 'bet vs his usual bet · one column per round →');
   }
   draw();
 }

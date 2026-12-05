@@ -22,3 +22,12 @@ Honest opinion: the strong parts are still the left editorial column and the one
 and the cropped "other games" looked like model hallucinations. My worry is that journey.js still animates on its own clock. I don't own it, so for now the
 step-by-step signal reveal lives in my story card over the stage instead of inside the journey view.
 Next: give journey.js a `reveal(n)` hook so its chart follows the presenter step. Then one typography pass on the table view so it matches the warm palette.
+
+## C11A — story Beat 1 + Beat 2 (Claude)
+I put Slava's snowy casino on `/` as the first screen: same photo, falling snow, "House Edge" in Source Serif with Edge in lamplight gold. Scroll down and you land on our real green D-table, live, with marco_92 sitting at it. Every seat and the dealer get real white cards (red hearts and diamonds) that slide out of the shoe and flip over, plus big names, totals and bets. The hole card stays face-down until the dealer reveals it.
+After that, each scroll shows one idea. First "One of these players isn't human" (only now does Marco's seat glow gold). Then the table slides left for one chart: Marco's bet vs how hot the deck is, next to everyone else's flat bets. Then the signal cards come in one by one in plain English, while the suspicion meter fills green → amber → red.
+The palette is set up as shared variables in story.css, so the other beats pick up the same warm dusk look.
+Honest weak spots:
+- The chart only learns from rounds it has seen since the page opened, so leave the page running a few minutes before you present.
+- The meter shows the live score, so early on it will honestly say "calm".
+- I dropped the intro's storm/vortex effect to keep Beat 1 light and static.
