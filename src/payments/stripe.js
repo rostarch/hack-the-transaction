@@ -29,7 +29,8 @@ export async function runOne(item) {
     currency: 'eur',
     payment_method: item.pm,
     confirm: 'true',
-    'payment_method_types[]': 'card',
+    'automatic_payment_methods[enabled]': 'true',
+    'automatic_payment_methods[allow_redirects]': 'never',
     description: `House Edge demo: ${item.label}`,
     'metadata[house_edge_kind]': item.kind,
   };
