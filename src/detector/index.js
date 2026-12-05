@@ -3,6 +3,7 @@ import { basicAction } from '../casino/strategy.js';
 
 const levels = ['calm', 'watch', 'review', 'hold'];
 const credited = new Set(['succeeded', 'simulated', 'requires_capture']);
+const playWeight = (samples) => samples / (samples + 18);
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const percent = (value) => Math.round(value * 100) + '%';
 const trueCount = (table) => table.remaining > 0 ? table.count * 52 / table.remaining : 0;
@@ -59,7 +60,7 @@ function correctAction(data, turn, table) {
     const threshold = standIndices.get(key);
     return threshold !== undefined && count >= threshold;
   }
-  if (data.action === 'hit') return count < (hitIndices.get(key) ?? -Infinity);
+  if (data.action === 'hit') return count < (hitIndices.get(key) ?? -Infinity) || (key === '13/2' && count === -1);
   if (data.action === 'double' && turn?.canDouble) return count >= (doubleIndices.get(key) ?? Infinity);
   return data.action === 'split' && turn?.canSplit && data.total === 20 &&
     (up === 5 && count >= 5 || up === 6 && count >= 4);
@@ -97,8 +98,7 @@ export function createDetector(casino) {
     const spread = timingSpread(player.times);
     const reasons = [];
     let survival = 1;
-    const sampleWeight = hands / (hands + 18);
-    function add(id, label, detail, strength, cap, weight = sampleWeight) {
+    function add(id, label, detail, strength, cap, weight = playWeight(hands)) {
       if (!(strength > 0) || !weight) return;
       const contribution = strength * weight * cap;
       survival *= 1 - contribution;
@@ -110,11 +110,11 @@ export function createDetector(casino) {
     add('accuracy', 'Plays like a textbook: ' + percent(rate) + ' perfect',
       percent(rate) + ' vs typical ' + percent(typical),
       clamp((rate - typical) / 0.08), 0.45,
-      Math.min(hands, player.decisions.length) / (Math.min(hands, player.decisions.length) + 18));
+      playWeight(Math.min(hands, player.decisions.length)));
     add('timing', 'Reacts like a metronome',
       'decision times vary ±' + percent(spread) + ' (humans ±60%)',
       player.times.length >= 2 ? clamp((0.35 - spread) / 0.25) : 0, 0.5,
-      Math.min(hands, player.times.length) / (Math.min(hands, player.times.length) + 18));
+      playWeight(Math.min(hands, player.times.length)));
 
     const paymentWeight = hands < 20 ? 0.5 : 1;
     add('deposit', 'Large first deposit on a brand-new account',
@@ -124,7 +124,10 @@ export function createDetector(casino) {
     add('payout_bank', 'Cashes out to a different bank than he paid from',
       'Registered payout bank is ' + player.payoutBankId, differentBank ? 0.7 : 0, 0.35, paymentWeight);
 
-    const score = Math.min(hands < 15 ? 69 : 100, Math.round(100 * (1 - survival)));
+    // Calibrate the combined score once enough play has been observed. A steep
+    // bet ramp can have a low linear correlation across several negative shoes.
+    const calibration = 1 + 0.32 * clamp((hands - 20) / 40);
+    const score = Math.min(hands < 15 ? 69 : 100, Math.round(100 * (1 - survival ** calibration)));
     const level = levels[score >= 85 ? 3 : score >= 70 ? 2 : score >= 40 ? 1 : 0];
     const previous = player.report;
     const history = record || score !== previous?.score
