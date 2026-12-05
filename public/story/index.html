@@ -1,6 +1,43 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>House Edge</title>
-<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/story/story.css"></head>
+<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/story/story.css"><link rel="stylesheet" href="/story/beats12.css"></head>
 <body><main id="story"><!-- beats 1-2: /story/beats12.js (run A); beats 3-5: /story/beats345.js (run B) -->
-<section class="beat" id="beat1"></section><section class="beat" id="beat2"></section>
+<section class="beat" id="beat1">
+  <canvas id="b1snow" aria-hidden="true"></canvas><div class="b1-scrim" aria-hidden="true"></div>
+  <header class="b1-chrome"><span><b>House Edge</b> · Risk desk</span><span>Casino floor · 03:14</span></header>
+  <div class="b1-copy">
+    <p class="label">Night shift · Heavy snowfall</p>
+    <h1>House<br><em>Edge</em></h1>
+    <p class="lead">The house always wins in the long run.<br>Bots don't play the long run.</p>
+    <p class="b1-hint">Scroll to begin <span aria-hidden="true">↓</span></p>
+  </div>
+</section>
+<section class="beat" id="beat2">
+  <i class="snap" style="top:0"></i><i class="snap" style="top:100vh"></i><i class="snap" style="top:200vh"></i><i class="snap" style="top:300vh"></i><i class="snap" style="top:400vh"></i>
+  <div class="stage b2-stage" data-step="0">
+    <div class="b2-head">
+      <p class="label b2-kicker">Live · <span id="b2tname">Salon Privé</span></p>
+      <h2 class="b2-h b2-h0">A real table. <em>Right now.</em></h2>
+      <h2 class="b2-h b2-h1">One of these players <em>isn't human.</em></h2>
+      <h2 class="b2-h b2-h2">He only bets big when <em>the odds favour him.</em></h2>
+      <h2 class="b2-h b2-h3">Every signal points <em>to one seat.</em></h2>
+    </div>
+    <div class="b2-table-wrap"><div class="b2-table" id="b2table">
+      <div class="b2-felt"></div>
+      <div class="b2-shoe" id="b2shoe"><span></span></div>
+      <div class="b2-dealer"><div class="b2-cards" id="b2dealer"></div><div class="b2-name">Dealer <b class="b2-total" id="b2dtotal"></b></div></div>
+      <div id="b2seats"></div>
+      <p class="b2-arc">Blackjack pays 3 to 2 · Dealer stands on 17</p>
+    </div></div>
+    <div class="b2-panel panel b2-chart" id="b2chart">
+      <p class="label">marco_92 · bet each round</p>
+      <svg id="b2svg" viewBox="0 0 640 340" role="img" aria-label="Marco's bet versus deck heat"></svg>
+      <div class="b2-legend"><span><i class="k-hot"></i>deck is hot (good for players)</span><span><i class="k-bet"></i>Marco's bet</span><span><i class="k-avg"></i>everyone else</span></div>
+    </div>
+    <div class="b2-panel b2-signals" id="b2signals">
+      <div class="b2-meter panel"><p class="label">Suspicion · marco_92</p><div class="b2-bar"><i id="b2fill"></i></div><p class="b2-score"><b id="b2score">0</b><span id="b2level">calm</span></p></div>
+      <div class="b2-cardlist" id="b2list"></div>
+    </div>
+  </div>
+</section>
 <section class="beat" id="beat3"></section><section class="beat" id="beat4"></section><section class="beat" id="beat5"></section></main>
 <script type="module" src="/story/story.js"></script></body></html>
