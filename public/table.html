@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>House Edge blackjack tables</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; margin: 1rem; }
+    #tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+    section { border: 1px solid #aaa; padding: 0.75rem; }
+    h2 { margin: 0; font-size: 1.15rem; }
+    ul { padding-left: 1.5rem; }
+    pre { overflow: auto; max-height: 24rem; }
+  </style>
+</head>
+<body>
+  <h1>House Edge blackjack tables</h1>
+  <p>
+    <button data-speed="1">1×</button>
+    <button data-speed="10">10×</button>
+    <button data-speed="50">50×</button>
+    <button id="reset">Reset</button>
+    <span id="status" role="status">Connecting…</span>
+  </p>
+  <main id="tables"></main>
+  <h2>Last 30 events</h2>
+  <pre id="events"></pre>
+  <script type="module">
+    const tables = document.querySelector('#tables');
+    const status = document.querySelector('#status');
+    const log = document.querySelector('#events');
+    const suits = { s: '♠', h: '♥', d: '♦', c: '♣' };
+    const recent = [];
+    let snapshot;
+    let refreshTimer;
+    let fetching = false;
+    let dirty = false;
+    let generation = 0;
+
+    function line(tag, text) {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      return element;
+    }
+
+    function cards(values) {
+      return values.map(card => card ? card.rank + suits[card.suit] : '▩').join(' ') || '—';
+    }
+
+    function show(state) {
+      snapshot = state;
+      status.textContent = 'Seed ' + state.seed + ' · ' + state.speed + '×';
+      tables.replaceChildren(...state.tables.map(table => {
+        const panel = document.createElement('section');
+        panel.append(
+          line('h2', table.name),
+          line('p', table.roundId + ' · ' + table.phase + ' · ' + table.shoe.remaining + ' cards left'),
+          line('div', 'Dealer ' + cards(table.dealer.cards) + ' (' + table.dealer.total + ')'),
+        );
+        const seats = document.createElement('ul');
+        table.seats.forEach((seat, index) => {
+          const label = (index + 1) + '. ';
+          if (!seat) { seats.append(line('li', label + 'Open seat')); return; }
+          const hands = seat.hands.map(({ bet, cards: values }) => '€' + bet + ' · ' + cards(values));
+          const turn = table.turn?.seat === index ? ' ▶' : '';
+          seats.append(line('li', label + seat.name + ' · €' + seat.balance + turn +
+            (hands.length ? ' | ' + hands.join(' / ') : '')));
+        });
+        panel.append(seats);
+        return panel;
+      }));
+    }
+
+    function refresh() {
+      dirty = true;
+      if (refreshTimer || fetching) return;
+      refreshTimer = setTimeout(async () => {
+        refreshTimer = undefined;
+        fetching = true;
+        dirty = false;
+        try {
+          const requestedGeneration = generation;
+        const response = await fetch('/api/state', { cache: 'no-store' });
+          if (response.ok) {
+            const state = await response.json();
+            if (generation === requestedGeneration) show(state);
+          }
+        } catch {
+          status.textContent = 'State unavailable';
+        } finally {
+          fetching = false;
+          if (dirty) refresh();
+        }
+      }, 75);
+    }
+
+    const stream = new EventSource('/api/stream');
+    stream.onmessage = ({ data }) => {
+      const event = JSON.parse(data);
+      recent.unshift(event.seq + ' · ' + event.t + 'ms · ' + (event.tableId ?? 'floor') + ' · ' + event.type +
+        (['snapshot', 'hello'].includes(event.type) ? '' : ' ' + JSON.stringify(event.data)));
+      recent.splice(30);
+      log.textContent = recent.join('\n');
+      if (event.type === 'hello' || event.type === 'snapshot') {
+        generation++;
+        show(event.data);
+      }
+      refresh();
+    };
+    stream.onerror = () => { status.textContent = 'Stream reconnecting…'; };
+
+    async function post(path, value) {
+      try {
+        const response = await fetch(path, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+        });
+        if (!response.ok) status.textContent = (await response.json()).message;
+      } catch {
+        status.textContent = 'Request failed';
+      }
+    }
+
+    document.querySelectorAll('[data-speed]').forEach(button => {
+      button.onclick = () => post('/api/speed', { speed: Number(button.dataset.speed) });
+    });
+    document.querySelector('#reset').onclick = () => post('/api/reset', { seed: snapshot?.seed ?? 7 });
+  </script>
+</body>
+</html>
