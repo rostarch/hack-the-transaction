@@ -7,6 +7,7 @@ import * as payments from './payments/index.js';
 import { Casino } from './casino/index.js';
 import { CasinoError } from './casino/money.js';
 import { createDetector } from './detector/index.js';
+import { createLab, toDetectorConfig } from './lab/index.js';
 import { createJourney } from './journey/index.js';
 import { createPresenter } from './presenter/index.js';
 import { createScale } from './scale/index.js';
@@ -190,6 +191,14 @@ export function createServer(options = {}) {
     for (const client of clients) write(client, message);
   });
   const detector = createDetector(casino);
+  const lab = createLab({ seed, publish: casino.publish.bind(casino) });
+  if (process.env.LAB !== 'off' && (options.startLab ?? !process.env.NODE_TEST_CONTEXT)) lab.start();
+  function applyLabConfig(config) {
+    const cfg = toDetectorConfig(config);
+    if (detector.updateConfig) return detector.updateConfig(cfg);
+    // TODO(C13): Use the live detector setter once its configuration API lands.
+    return detector.setConfig?.(cfg);
+  }
   const journey = createJourney(casino, detector);
   const scale = createScale();
   const presenter = createPresenter(casino, journey);
@@ -204,10 +213,28 @@ export function createServer(options = {}) {
 
   const server = createHttpServer(async (request, response) => {
     try {
-      const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+      const url = new URL(request.url, 'http://localhost');
+      const path = decodeURIComponent(url.pathname);
       const route = request.method + ' ' + path;
       if (path.startsWith('/api/arena/')) return await arena(request, response, route);
       switch (route) {
+        case 'GET /api/lab/state':
+          return json(response, lab.state());
+        case 'GET /api/lab/history': {
+          const limit = Number(url.searchParams.get('limit') ?? 200);
+          if (!Number.isSafeInteger(limit) || limit < 0) throw new BadRequest('Limit must be a non-negative integer');
+          return json(response, { rounds: lab.history(limit) });
+        }
+        case 'POST /api/lab/reset': {
+          const { seed } = await body(request);
+          if (seed !== undefined && !Number.isSafeInteger(seed)) throw new BadRequest('Seed must be an integer');
+          return json(response, lab.reset(seed));
+        }
+        case 'POST /api/lab/autotune': {
+          const { on } = await body(request);
+          if (typeof on !== 'boolean') throw new BadRequest('Expected on to be a boolean');
+          return json(response, lab.setAutoTune(on, applyLabConfig));
+        }
         case 'GET /api/state':
           return json(response, casino.snapshot());
         case 'GET /api/suspicion':
@@ -304,6 +331,7 @@ export function createServer(options = {}) {
 
   const close = server.close.bind(server);
   server.close = (callback) => {
+    lab.stop();
     casino.close();
     clearInterval(heartbeat);
     for (const client of clients) client.end();
