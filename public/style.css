@@ -214,3 +214,11 @@ a.rail{color:var(--text);border-bottom:1px solid var(--line-strong)}a.rail:hover
 .tbl:not(.big) .heat{opacity:.6}
 .seat .nm{top:34px;font-size:10px;color:#a39b8e}
 .tbl:not(.big) .felt i{opacity:.6}
+
+/* C3F2 — acts on one stage: the floor cross-fades with table / journey / scale views */
+.floor-act{position:absolute;inset:0;transition:opacity 300ms var(--ease)}
+.floor-act.off{opacity:0;pointer-events:none}
+.amb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.act-view{position:absolute;inset:0;z-index:4;opacity:0;transition:opacity 300ms var(--ease)}
+.act-view.on{opacity:1}
+.plan .wheel{will-change:transform}
