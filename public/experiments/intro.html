@@ -9,11 +9,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,200..700;1,8..60,200..700&family=DM+Sans:opsz,wght@9..40,300..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0a0a0a;
-    --fg: #ededE8;
-    --dim: #a3a39d;
-    --faint: #3a3a38;
-    --amber: #f5a524;
+    --bg: #F1ECE3;
+    --fg: #1C1B19;
+    --dim: #6B655C;
+    --faint: #CFC6B8;
+    --amber: #E07A5F;
     --serif: "Source Serif 4", Georgia, serif;
     --sans: "DM Sans", system-ui, sans-serif;
     --mono: "Geist Mono", ui-monospace, monospace;
@@ -24,45 +24,45 @@
   .track { height: 600vh; }
   .stage {
     position: fixed; inset: 0; overflow: hidden;
-    background-image: radial-gradient(circle, rgba(237,237,232,0.06) 1px, transparent 1.2px);
+    background-image: radial-gradient(circle, rgba(28,27,25,0.06) 1px, transparent 1.2px);
     background-size: 24px 24px;
   }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   /* keeps the copy readable over the photo; fades out with the photo */
   .scrim {
     position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgba(6,8,14,0.72) 0%, rgba(6,8,14,0.35) 38%, rgba(6,8,14,0) 62%),
-                linear-gradient(0deg, rgba(6,8,14,0.55) 0%, rgba(6,8,14,0) 35%);
+    background: linear-gradient(90deg, rgba(241,236,227,0.96) 0%, rgba(241,236,227,0.8) 38%, rgba(241,236,227,0) 66%),
+                linear-gradient(0deg, rgba(241,236,227,0.7) 0%, rgba(241,236,227,0) 30%);
   }
 
   .table-layer { position: fixed; z-index: 1; opacity: 0; pointer-events: none; }
   .chrome {
     position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center;
-    padding: 28px clamp(20px, 5vw, 72px); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+    padding: 28px clamp(20px, 5vw, 72px); font-family: var(--mono); font-size: 20px; letter-spacing: 0.08em;
     text-transform: uppercase; color: var(--dim); pointer-events: none; z-index: 3;
   }
   .chrome b { color: var(--fg); font-weight: 500; }
-  .progress { position: fixed; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); bottom: 28px; height: 1px; background: rgba(237,237,232,0.18); z-index: 3; }
+  .progress { position: fixed; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); bottom: 28px; height: 2px; background: #CFC6B8; z-index: 3; }
   .progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--fg); }
 
   .copy {
     position: fixed; left: clamp(20px, 7vw, 112px); bottom: clamp(64px, 14vh, 160px); max-width: 640px;
     opacity: 0; transform: translateY(12px); transition: opacity 400ms ease-out, transform 400ms ease-out;
-    pointer-events: none; z-index: 2; text-shadow: 0 1px 24px rgba(0,0,0,0.35);
+    pointer-events: none; z-index: 2; 
   }
   .copy.on { opacity: 1; transform: none; pointer-events: auto; }
   .copy.right { left: auto; right: clamp(20px, 7vw, 112px); max-width: 460px; }
-  .label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin: 0 0 18px; }
+  .label { font-family: var(--mono); font-size: 20px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); margin: 0 0 18px; }
   h1 { font-family: var(--serif); font-weight: 300; font-size: clamp(64px, 11vw, 176px); line-height: 0.9; letter-spacing: -0.03em; margin: 0; }
   h2 { font-family: var(--serif); font-weight: 300; font-size: clamp(36px, 4.6vw, 64px); line-height: 1.02; letter-spacing: -0.02em; margin: 0; }
-  h1 em, h2 em { font-style: italic; color: #c9c9c2; }
-  .sub { font-size: 17px; line-height: 1.55; color: #d4d4ce; margin: 22px 0 0; max-width: 460px; font-weight: 300; }
-  .hint { display: flex; gap: 10px; align-items: center; margin-top: 36px; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
-  kbd { font-family: var(--mono); font-size: 10px; color: var(--fg); border: 1px solid rgba(237,237,232,0.3); border-bottom-width: 2px; border-radius: 4px; padding: 2px 6px; }
+  h1 em, h2 em { font-style: italic; color: #3F6B55; }
+  .sub { font-size: 22px; line-height: 1.5; color: #1C1B19; margin: 22px 0 0; max-width: 460px; font-weight: 300; }
+  .hint { display: flex; gap: 10px; align-items: center; margin-top: 36px; font-family: var(--mono); font-size: 20px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+  kbd { font-family: var(--mono); font-size: 20px; color: var(--fg); border: 2px solid #CFC6B8; border-bottom-width: 3px; border-radius: 4px; padding: 2px 6px; }
   .cta {
     display: inline-flex; gap: 14px; align-items: center; margin-top: 32px; color: var(--fg); text-decoration: none;
-    font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
-    border-top: 1px solid var(--fg); padding-top: 14px; min-height: 44px;
+    font-family: var(--mono); font-size: 20px; letter-spacing: 0.1em; text-transform: uppercase;
+    border-top: 2px solid var(--fg); padding-top: 14px; min-height: 44px;
   }
   .cta:hover { color: var(--amber); border-color: var(--amber); }
   .cta:focus-visible { outline: 1px solid var(--fg); outline-offset: 6px; }
@@ -116,7 +116,7 @@
   const scrim = document.getElementById('scrim');
   const copies = [...document.querySelectorAll('.copy')];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const FG = '237,237,232';
+  const FG = '28,27,25';
 
   const photo = new Image();
   photo.src = 'assets/casino-snow.png';
