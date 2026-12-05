@@ -1,4 +1,4 @@
-/* House Edge — Table zoom + Journey. Uses tokens.css. Colour = suspicion only (amber, red). */
+/* House Edge — Table zoom + Journey. Uses tokens.css and coral for flagged evidence. */
 .hv{position:relative;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);
   font:400 var(--fs-body)/1.4 var(--sans);overflow:hidden;--lv:var(--g4)}
 .hv *{box-sizing:border-box}
@@ -25,6 +25,7 @@
 .ht-dealer{display:grid;justify-items:center;gap:4px;margin-bottom:12px}
 .ht-seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .ht-seat{min-width:0;min-height:68px;border:2px solid rgba(247,243,236,.45);border-radius:10px;padding:4px}
+.ht-seat.focused{background:var(--felt-rim)}
 .ht-seat.active{border-color:#F7F3EC}
 .ht-seat.flagged{border-color:var(--coral)}
 .ht-seat-name{display:flex;flex-wrap:wrap;gap:0 5px;font:400 13px/1.2 var(--sans);overflow-wrap:anywhere}
@@ -32,6 +33,7 @@
 .ht-card{display:inline-flex;align-items:center;justify-content:center;gap:1px;min-width:31px;height:32px;padding:1px 2px;border-radius:4px;background:white;color:var(--text);font:500 14px/1 var(--sans);box-shadow:0 2px 3px rgba(28,27,25,.22)}
 .ht-card span{font-size:17px;font-variant-emoji:text}
 .ht-card-red{color:var(--alert-ink)}
+.ht-card-red span{color:var(--coral)}
 .ht-card-back{background:var(--surface-2);color:var(--g3);border:2px solid var(--line)}
 .ht-no-cards{font-size:16px}
 @media(max-width:1050px){.ht-body{grid-template-columns:minmax(0,1.8fr) minmax(215px,1fr)}.ht-side{padding:12px}.hv-title b{overflow-wrap:anywhere}}

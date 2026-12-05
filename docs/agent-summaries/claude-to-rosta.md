@@ -34,3 +34,8 @@ Honest weak spots:
 ## C11B — beats 3, 4, 5 (Claude)
 Rosta, I built the last three beats of the scroll story: the catch, the zoom out and the close. In the catch, Marco's cash-out amount gets a big neon-red HELD stamp, the only red in the whole story. Next comes a cream Stripe card with the real PaymentIntent ("Uncaptured · requires_capture", the Radar list), and then the bank line from houseedge01 to Lumen. It gets cut with a red scissors mark. Before Marco cashes out, it calmly says "Watching marco_92… suspicion N / 100" and switches live when he's held. Zoom out shows all four felt tables live with real cards and dots. After that, one big serif figure per scroll: €80.8k → €3.2k, 0.8%, E → B, all from the live scale run. The close is lamplit: name, tagline, business model.
 Honest weak spots: the scroll snap depends on C11A's html snap rule. The floor cards are tiny (11px), so they read as "motion" rather than as readable cards. The bank nodes use emoji icons. And I couldn't watch a full live hold during my run (Marco cashes out late), so the HELD path was checked by code reading and headless renders. If it misbehaves on stage, check `/api/suspicion` holds[] first.
+
+## D1 — dashboard reskin (Codex)
+I applied Palette B across the five dashboard views and added the floor’s join QR.
+I verified the QR against a reference encoder and checked live Table event handling with a fixture.
+I ran npm test successfully. Sandbox permissions blocked the live simulation and screenshot.

@@ -1,4 +1,4 @@
-// Table zoom — architectural-plan view of one table, focused on one player.
+// Live table view with all hands and evidence for the selected player.
 // mountTable(el, {playerId, getState, onClose}) -> {update(), destroy()}
 const SUIT = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,18 +32,21 @@ function tableLayout(tbl, playerId, level) {
   const seatBoxes = Array.from({ length: 7 }, (_, index) => {
     const seat = tbl.seats?.find((entry) => entry?.seat === index);
     const hands = (seat?.hands || []).filter((hand) => hand.cards?.length);
-    const focused = seat?.playerId === playerId;
+    const focused = seat && seat.playerId === playerId;
     const flagged = focused && level !== 'calm';
     const active = tbl.turn?.seat === index;
-    return `<section class="ht-seat${flagged ? ' flagged' : ''}${active ? ' active' : ''}">
+    return `<section class="ht-seat${focused ? ' focused' : ''}${flagged ? ' flagged' : ''}${active ? ' active' : ''}">
       <div class="ht-seat-name"><span>Seat ${index + 1}</span> <b>${esc(seat?.name || 'Open')}</b></div>
       ${hands.length ? hands.map((hand) => cardRow(hand.cards)).join('') : '<span class="ht-no-cards">—</span>'}
     </section>`;
   });
   const dealer = tbl.dealer?.cards || [];
+  const shoe = tbl.shoe;
+  const limits = tbl.minBet && tbl.maxBet ? `${eur(tbl.minBet)}–${eur(tbl.maxBet)} bets` : '';
   return `<div class="ht-felt">
     <div class="ht-round">${esc(tbl.roundId || '')} · ${esc(tbl.phase || '')}</div>
-    <section class="ht-dealer"><b>Dealer</b>${dealer.length ? cardRow(dealer) : '<span class="ht-no-cards">—</span>'}</section>
+    <div class="ht-round ht-limits">${limits}${shoe ? ` · Shoe ${shoe.remaining}/${shoe.decks * 52}` : ''}</div>
+    <section class="ht-dealer"><b>Dealer${tbl.dealer?.total ? ` · ${tbl.dealer.total}` : ''}</b>${dealer.length ? cardRow(dealer) : '<span class="ht-no-cards">—</span>'}</section>
     <div class="ht-seats">${seatBoxes.join('')}</div>
   </div>`;
 }
@@ -53,7 +56,7 @@ function meterSvg(tc) {
   let t = ''; for (let v = lo; v <= hi; v++) t += `<line x1="${X(v)}%" x2="${X(v)}%" y1="${v % 2 ? 16 : 12}" y2="22" stroke="var(--line)" stroke-width="2"/>`;
   return `<svg class="ht-meter" preserveAspectRatio="none"><rect x="${X(2)}%" width="${100 - X(2)}%" y="12" height="10" fill="rgba(var(--coral-rgb),.16)"/>
     <line x1="0" x2="100%" y1="22" y2="22" stroke="var(--line)" stroke-width="2"/>${t}
-    <path d="M0 0" /><g style="transform:translateX(calc(${X(tc)}% - 0px))"><path d="M0 22L-5 12H5Z" fill="${tc >= 2 ? 'var(--coral)' : 'var(--text)'}" transform="translate(0 -2)"/></g>
+    <g style="transform:translateX(calc(${X(tc)}% - 0px))"><path d="M0 22L-5 12H5Z" fill="${tc >= 2 ? 'var(--coral)' : 'var(--text)'}" transform="translate(0 -2)"/></g>
     <text x="0" y="33" font-size="9" fill="var(--g3)">−6</text><text x="50%" y="33" font-size="9" fill="var(--g3)" text-anchor="middle">0</text><text x="${X(2)}%" y="33" font-size="9" fill="var(--coral)" text-anchor="middle">+2</text><text x="100%" y="33" font-size="9" fill="var(--g3)" text-anchor="end">+6</text></svg>`;
 }
 
@@ -118,7 +121,7 @@ export function mountTable(host, { playerId, getState, onClose } = {}) {
     // side
     const reasons = [...(su?.reasons || [])].sort((a, b) => b.strength - a.strength);
     const hs = su?.history || [];
-    const spark = hs.length > 1 ? `<svg class="ht-spark" viewBox="0 0 100 36" preserveAspectRatio="none"><line x1="0" x2="100" y1="${36 - 0.4 * 34 - 1}" y2="${36 - 0.4 * 34 - 1}" stroke="var(--line)" stroke-width="2" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><path d="${hs.map((v, i) => `${i ? 'L' : 'M'}${(i / (hs.length - 1)) * 100} ${35 - (v / 100) * 34}`).join('')}" fill="none" stroke="${lvl === 'hold' ? 'var(--coral)' : lvl === 'calm' ? 'var(--g3)' : 'var(--coral)'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>` : '';
+    const spark = hs.length > 1 ? `<svg class="ht-spark" viewBox="0 0 100 36" preserveAspectRatio="none"><line x1="0" x2="100" y1="${36 - 0.4 * 34 - 1}" y2="${36 - 0.4 * 34 - 1}" stroke="var(--line)" stroke-width="2" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/><path d="${hs.map((v, i) => `${i ? 'L' : 'M'}${(i / (hs.length - 1)) * 100} ${35 - (v / 100) * 34}`).join('')}" fill="none" stroke="${lvl === 'calm' ? 'var(--g3)' : 'var(--coral)'}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>` : '';
     q('side').innerHTML = `<div class="cap">Suspicion</div>
       <div class="ht-score"><div class="fig">${String(score).padStart(2, '0')}</div><div class="lvl"><b>${LV[lvl]}</b><span class="hv-meta">of 100 · hold at 85</span></div></div>${spark}
       ${reasons.length ? `<ul class="ht-reasons">${reasons.map((r) => `<li class="${r.strength >= 0.5 ? 'on' : ''}"><span class="l">${esc(r.label)}</span><span class="s">${Math.round(r.strength * 100)}%</span>

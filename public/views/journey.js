@@ -74,7 +74,7 @@ export function mountJourney(host, { playerId, onClose } = {}) {
       while (rowEnd[r] !== undefined && rowEnd[r] > l - GAP) r++;
       rowEnd[r] = l + LW; s._r = r; s._right = right; s._x = x;
     });
-    const rows = Math.max(rowEnd.length, 1), RH = 100, labH = rows * RH + 16, chH = 250, axH = 40, H = labH + chH + axH;
+    const rows = Math.max(rowEnd.length, 1), RH = 128, labH = rows * RH + 16, chH = 250, axH = 40, H = labH + chH + axH;
     stage.style.height = H + 'px';
     const yT = labH + 10, yB = labH + chH - 10, yOf = (s) => yB - (s / 100) * (yB - yT);
 
@@ -96,7 +96,7 @@ export function mountJourney(host, { playerId, onClose } = {}) {
 
     let svg = `<defs><linearGradient id="hjg" gradientUnits="userSpaceOnUse" x1="0" y1="${yB}" x2="0" y2="${yT}">
       <stop offset="0" stop-color="var(--g3)"/><stop offset="${stop(40)}" stop-color="var(--g3)"/><stop offset="${stop(40)}" stop-color="var(--coral)"/>
-      <stop offset="${stop(85)}" stop-color="var(--coral)"/><stop offset="${stop(85)}" stop-color="var(--coral)"/><stop offset="1" stop-color="var(--coral)"/></linearGradient>
+      <stop offset="1" stop-color="var(--coral)"/></linearGradient>
       <clipPath id="hjc"><rect id="hjclip" x="0" y="0" width="0" height="${H}"/></clipPath></defs>`;
     for (const [nm, v] of TH) svg += `<line x1="${padL - 8}" x2="${W - padR + 20}" y1="${yOf(v)}" y2="${yOf(v)}" stroke="var(--line)" stroke-width="2" stroke-dasharray="${nm === 'hold' ? '' : '2 5'}"/>`;
     svg += `<line x1="${padL - 8}" x2="${W - padR + 20}" y1="${yB}" y2="${yB}" stroke="var(--line)" stroke-width="2"/>`;
@@ -117,7 +117,7 @@ export function mountJourney(host, { playerId, onClose } = {}) {
         ${s.kind === 'signal' ? `<div class="st"><i style="width:${Math.round((s.strength ?? 0) * 100)}%"></i></div>` : link ? `<div class="de"><a href="${esc(link)}" target="_blank" rel="noopener">Stripe ↗</a></div>` : ''}</div>`;
     }
     for (const s of steps.filter((q2) => q2.kind === 'level')) {
-      const x = xOf(s.hand), y = yOf(s.score), c = s.level === 'hold' ? 'var(--coral)' : 'var(--coral)';
+      const x = xOf(s.hand), y = yOf(s.score), c = 'var(--coral)';
       svg += `<g class="hj-el" data-h="${s.hand}" opacity="0"><circle cx="${x}" cy="${y}" r="5.5" fill="var(--surface)" stroke="${c}" stroke-width="2"/></g>`;
       html += `<div class="hj-cap lv ${s.level === 'hold' ? 'rd' : 'am'}" data-h="${s.hand}" style="left:${x + 11}px;top:${y + 4}px">${esc(s.level)} · hand ${s.hand}</div>`;
     }
