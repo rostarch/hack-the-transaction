@@ -81,11 +81,14 @@ test('HTTP routes serve state, rounds, rule changes, reset, admin and the public
   assert.ok((await post('/api/rules', { patch: { graphCheck: 'yes' } }, 400)).error);
   assert.equal((await post('/api/rules', { patch: { graphCheck: true } })).rules.graphCheck, true);
   const next = await post('/api/round');
-  assert.equal(next.generation, 1);
-  assert.ok(next.adaptations.length);
+  assert.equal(next.generation, 0); // replay: same attackers vs new rules
+  assert.deepEqual(next.adaptations, []);
   assert.equal(paymentsCalls, 1);
   assert.equal(next.payments.length, 7);
   assert.ok(next.payments.every((payment) => payment.status === 'skipped'));
+  const adapted = await post('/api/round', { stripe: false });
+  assert.equal(adapted.generation, 1); // attackers adapt one round after the fix
+  assert.ok(adapted.adaptations.length);
   const unchanged = await post('/api/round', { stripe: false });
   assert.equal(unchanged.generation, 1);
   assert.deepEqual(unchanged.adaptations, []);

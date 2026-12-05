@@ -130,16 +130,21 @@ export function createServer({ bank = obp, payments = runPaymentSample, mode = s
             throw new BadRequest('Expected stripe to be a boolean');
           }
           return await serialize(async () => {
-            const { last, rules, rulesChangedSinceLastRound } = state;
+            // Demo story: the round right after a rules change replays the SAME attackers against the new rules;
+            // the round after that, attackers adapt (parameter search against what blocked them).
+            const { last, rules, rulesChangedSinceLastRound, adaptNext } = state;
             const round = state.round + 1;
-            const generation = state.generation + Number(rulesChangedSinceLastRound);
-            const { attackerParams, adaptations } = rulesChangedSinceLastRound
+            const generation = state.generation + Number(Boolean(adaptNext));
+            const { attackerParams, adaptations } = adaptNext
               ? adapt(state.attackerParams, last, rules)
               : { attackerParams: state.attackerParams, adaptations: [] };
-            const { result } = await runRound({ round, generation, rules, attackerParams, obp: bank });
+            // population is seeded by generation only, so unchanged attackers replay identically
+            const { result } = await runRound({ round: 1, generation, rules, attackerParams, obp: bank });
+            result.round = round;
             result.adaptations = adaptations;
             result.payments = input.stripe === false ? [] : await payments(buildPaymentSample(result));
-            state = { rules, round, generation, attackerParams, last: result, rulesChangedSinceLastRound: false };
+            state = { rules, round, generation, attackerParams, last: result, rulesChangedSinceLastRound: false,
+              adaptNext: Boolean(rulesChangedSinceLastRound) };
             json(response, result);
           });
         }

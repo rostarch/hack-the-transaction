@@ -51,7 +51,10 @@ const FUNDING = 'he-funding';
 const liveReady = new Map(); // accountId -> true once created + funded on real OBP
 let userId = null;
 async function ensureLiveAccount(e, accountId, balanceEur, monthlyIncomeEur) {
-  if (liveReady.has(accountId)) return;
+  // cache key includes the profile so a changed balance/income never reuses stale seeded data
+  const ck = `${accountId}|${balanceEur}|${monthlyIncomeEur}`;
+  if (liveReady.has(ck)) return;
+  accountId = `${accountId}-${Math.round(balanceEur)}-${Math.round(monthlyIncomeEur)}`.replace(/[^A-Za-z0-9-]/g, '');
   const put = (id, label) => obpReq(e, 'PUT', `/obp/v5.0.0/banks/${LIVE_BANK}/accounts/${id}`, {
     user_id: userId, label, product_code: 'HE', balance: { currency: 'EUR', amount: '0' }, branch_id: 'MAIN',
     account_routings: [{ scheme: 'OBP', address: id }] }).catch((err) => { if (err.status !== 400 && err.status !== 409) throw err; });
@@ -66,7 +69,7 @@ async function ensureLiveAccount(e, accountId, balanceEur, monthlyIncomeEur) {
   for (const m of [61, 31, 1]) await tx(monthlyIncomeEur, 'SALARY', m);
   const rest = balanceEur - 3 * monthlyIncomeEur;
   if (rest > 0) await tx(rest, 'SAVINGS', 90);
-  liveReady.set(accountId, true);
+  liveReady.set(ck, accountId);
 }
 async function liveAffordability(e, accountId) {
   const acc = await obpGet(e, `/obp/v4.0.0/banks/${LIVE_BANK}/accounts/${accountId}/owner/account`);
@@ -128,8 +131,12 @@ export async function getAffordability(accountId) {
   if (rec && state.backend === 'live') {
     try {
       const e = env();
-      await ensureLiveAccount(e, accountId, Number(rec.account.balance.amount), rec.transactions.transactions[0] ? Number(rec.transactions.transactions[0].details.value.amount) : 0);
-      return await liveAffordability(e, accountId);
+      const bal = Number(rec.account.balance.amount);
+      const inc = rec.transactions.transactions[0] ? Number(rec.transactions.transactions[0].details.value.amount) : 0;
+      await ensureLiveAccount(e, accountId, bal, inc);
+      const live = await liveAffordability(e, liveReady.get(`${accountId}|${bal}|${inc}`));
+      if (Number.isFinite(live.balanceEur) && Number.isFinite(live.monthlyIncomeEur)) return live;
+      state.lastError = 'invalid amounts from OBP; used local record';
     } catch (err) { /* fall through to local record, labelled */ state.lastError = String(err.message); }
   }
   if (!rec) return { balanceEur: 0, monthlyIncomeEur: 0, backend: 'local' };

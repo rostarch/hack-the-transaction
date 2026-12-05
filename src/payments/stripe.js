@@ -40,12 +40,15 @@ export async function runOne(item) {
     if (status >= 200 && status < 300) {
       if (body.status === 'requires_capture') {
         // demo hold: authorised, never captured; release it immediately
-        await post(`${API}/${body.id}/cancel`, {}).catch(() => {});
+        const c = await post(`${API}/${body.id}/cancel`, {}).catch(() => ({ status: 0 }));
+        if (c.status < 200 || c.status >= 300)
+          return { ...base, id: body.id, status: 'error', detail: 'held, but release (cancel) failed' };
         return { ...base, id: body.id, status: 'requires_capture', detail: 'authorised & held, then released' };
       }
       return { ...base, id: body.id, status: body.status === 'succeeded' ? 'succeeded' : 'error', detail: body.status };
     }
     const err = body.error || {};
+    if (status >= 500) return { ...base, status: 'error', detail: `http_${status}` };
     const code = err.decline_code || err.code || `http_${status}`;
     const pi = err.payment_intent?.id || null;
     if (/fraud|highest_risk|radar|blocked/i.test(code + ' ' + (err.message || '')) || item.pm === 'pm_card_radarBlock')

@@ -1,6 +1,8 @@
 import { toCents, toEur } from './population.js';
 
-export function adapt(attackerParams, lastResult, rules) {
+// Each generation only `maxKinds` attacker crews find an evasion (rotating), so a fix helps but never ends the game.
+const PRIORITY = ['bot', 'chip_dumper', 'launderer', 'bonus_abuser', 'card_tester'];
+export function adapt(attackerParams, lastResult, rules, { maxKinds = 2, generation = lastResult?.generation ?? 0 } = {}) {
   const next = structuredClone(attackerParams);
   const adaptations = [];
   const blockers = new Map();
@@ -17,7 +19,10 @@ export function adapt(attackerParams, lastResult, rules) {
     adaptations.push({ kind, param, from, to, reason });
   }
 
-  for (const [kind, flags] of blockers) {
+  const order = PRIORITY.map((_, i) => PRIORITY[(i + generation * maxKinds) % PRIORITY.length]);
+  const chosen = order.filter((k) => blockers.get(k)?.size).slice(0, maxKinds);
+  for (const kind of chosen) {
+    const flags = blockers.get(kind);
     for (const flag of flags) {
       switch (flag) {
         case 'velocity':
