@@ -10,7 +10,7 @@ test('journey orders equal-time events by sequence and records each signal once'
   const journey = createJourney(casino, detector);
   const playerId = 'p_marco_92';
   const player = { playerId, name: 'marco_92', seat: 5 };
-  const reason = { id: 'deposit', label: 'Large deposit', detail: 'First minute' };
+  const reason = { id: 'timing', label: 'Reacts like a metronome', detail: 'Unusually regular decisions' };
   const emit = (seq, t, type, data) => casino.emit('event', { seq, t, type, tableId: 't1', data });
   const report = (strength, hands, score, level) => ({
     ...player, score, hands, level, reasons: [{ ...reason, strength }],
