@@ -42,3 +42,6 @@ I didn't check it in a browser, only ran the tests (green), so please eyeball be
 Rosta, I rebuilt beat 3 in catch.js: a big coral HELD, then a Stripe card that always shows real held PaymentIntent values (or a labeled sample), then the OBP trail.
 The bank slide shows the cash-out split into 3 transfers under €1,000, each "Blocked: House Edge decision HOLD", with drawn SVG icons instead of emoji.
 I didn't run a live sim, so check the reasons list (from /api/suspicion) on stage; it falls back to sample reasons if the shape differs.
+- S3: I redid the zoom-out as its own module (zoom.js) on the light palette: big tables, then 40 minis, then the €80.8k→€3.2k counter from the live scale API.
+- I wrote a small QR encoder (qrcode.js) and checked it against a reference encoder; it matches exactly.
+- I did not check the page in a browser, so QR scanning with a phone and the visuals are untested.

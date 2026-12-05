@@ -43,9 +43,8 @@ function countTo(el, to, fmt, ms = 1100) {
 export function mount(bus) {
   injectAssets();
   const b3 = bus.el('beat3'), b4 = bus.el('beat4'), b5 = bus.el('beat5');
-  // S2: catch.js owns #beat3
-  void b3;
-  if (b4) beat4(bus, b4);
+  // S2: catch.js owns #beat3; S3: zoom.js owns #beat4
+  void b3; void b4;
   if (b5) beat5(bus, b5);
 }
 
