@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { Readable } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
 import { createServer } from '../src/server.js';
 import { DEFAULT_RULES } from '../src/engine/index.js';
@@ -107,21 +107,33 @@ test('HTTP routes serve state, rounds, rule changes, reset, admin and the public
 
 test('live HTTP and SSE support session, betting, acting and reset', { timeout: 10000 }, async (t) => {
   const server = createServer({ seed: 7, speed: 50 });
+  const streamAbort = new AbortController();
+  let send;
   try {
     await once(server.listen(0, '127.0.0.1'), 'listening');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    send = (path, options) => fetch(base + path, options);
   } catch (error) {
-    server.close();
     if (error.code !== 'EPERM' && error.code !== 'EACCES') throw error;
-    t.skip('Sandbox prohibits binding a port');
-    return;
+    t.diagnostic('Sandbox prohibits binding a port. Testing HTTP responses and SSE through the request listener.');
+    const handle = server.listeners('request')[0];
+    send = (url, { method = 'GET', body, headers = {}, signal } = {}) => new Promise((resolve, reject) => {
+      const request = Object.assign(Readable.from(body ? [body] : []), {
+        method, url, headers: Object.fromEntries(new Headers(headers)),
+      });
+      const output = new PassThrough();
+      output.writeHead = (status, values) => resolve(new Response(Readable.toWeb(output), {
+        status, headers: values,
+      }));
+      signal?.addEventListener('abort', () => output.destroy(), { once: true });
+      handle(request, output).catch(reject);
+    });
   }
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const streamAbort = new AbortController();
   t.after(() => {
     streamAbort.abort();
-    return new Promise((resolve) => server.close(resolve));
+    return new Promise((resolve) => server.close(() => resolve()));
   });
-  const stream = await fetch(base + '/api/stream', { signal: streamAbort.signal });
+  const stream = await send('/api/stream', { signal: streamAbort.signal });
   assert.match(stream.headers.get('content-type'), /text\/event-stream/);
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
@@ -146,7 +158,7 @@ test('live HTTP and SSE support session, betting, acting and reset', { timeout: 
   async function post(path, body = {}, status = 200, token) {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
-    const response = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+    const response = await send(path, { method: 'POST', headers, body: JSON.stringify(body) });
     assert.equal(response.status, status);
     return response.json();
   }
@@ -155,7 +167,7 @@ test('live HTTP and SSE support session, betting, acting and reset', { timeout: 
   assert.equal(hello.type, 'hello');
   assert.equal(hello.data.tables.length, 6);
   assert.equal(hello.data.totals.activePlayers, 38);
-  assert.equal((await fetch(base + '/table')).status, 200);
+  assert.equal((await send('/table')).status, 200);
   assert.deepEqual(await post('/api/speed', { speed: 50 }), { ok: true, speed: 50 });
   assert.deepEqual(await post('/api/reset', { seed: 7 }), { ok: true, seed: 7, speed: 50 });
   const reset = await nextEvent(({ type }) => type === 'reset');
@@ -165,6 +177,15 @@ test('live HTTP and SSE support session, betting, acting and reset', { timeout: 
   assert.equal(seat, 5);
   assert.equal(balance, 100);
   assert.equal(payment.status, 'simulated');
+  const guest = await post('/api/session', { name: 'Guest', depositEur: 50 });
+  assert.equal((await post('/api/session', { name: 'Waitlist', depositEur: 50 }, 409)).error, 'table_full');
+  const firstCashout = await post('/api/cashout', { amountEur: 12.5 }, 200, guest.token);
+  assert.equal(firstCashout.balance, 37.5);
+  assert.equal(firstCashout.payment.amountEur, 12.5);
+  assert.equal((await post('/api/bet', { amount: 10 }, 409, guest.token)).error, 'not_seated');
+  const finalCashout = await post('/api/cashout', {}, 200, guest.token);
+  assert.equal(finalCashout.balance, 0);
+  assert.equal(finalCashout.payment.amountEur, 37.5);
   assert.equal((await post('/api/action', { action: 'stand' }, 409, token)).error, 'not_your_turn');
   assert.equal((await post('/api/bet', { amount: 1 }, 400, token)).error, 'bad_amount');
 
@@ -196,9 +217,9 @@ test('live HTTP and SSE support session, betting, acting and reset', { timeout: 
   }
   assert.equal(acted, true);
 
-  const state = await (await fetch(base + '/api/state')).json();
+  const state = await (await send('/api/state')).json();
   assert.equal(state.players.find((player) => player.playerId === playerId).name, 'Judge');
-  const truth = await (await fetch(base + '/admin/truth')).json();
+  const truth = await (await send('/admin/truth')).json();
   assert.equal(truth.players.find((player) => player.playerId === playerId).kind, 'api');
   assert.ok(state.players.every((player) => !Object.hasOwn(player, 'kind')));
 });

@@ -14,12 +14,12 @@ export class Crowd {
     this.rng = rng;
   }
 
-  fill(table) {
+  fill(table, announce) {
     const seats = table.id === 't1' ? 5 : table.id === 't6' ? 5 : 7;
-    for (let seat = 0; seat < seats; seat++) this.join(table, seat);
+    for (let seat = 0; seat < seats; seat++) this.join(table, seat, announce);
   }
 
-  join(table, seat) {
+  join(table, seat, announce = true) {
     const rng = this.rng.child(String(++this.next));
     const name = rng.pick(names) + '_' + rng.int(10, 99);
     const player = this.casino.newPlayer(table, seat, name, rng.pick(colors), 'sim');
@@ -28,7 +28,7 @@ export class Crowd {
       median: rng.int(1800, 4000), sigma: rng.int(5, 9) / 10,
       tilt: 1, reloads: rng.int(0, 2),
     };
-    this.casino.join(table, player);
+    this.casino.join(table, player, announce);
     this.fund(table, player, rng.int(50, 800));
   }
 
@@ -41,7 +41,7 @@ export class Crowd {
   bet(table) {
     for (const player of table.seats) {
       const sim = player?.sim;
-      if (!sim || player.balance < 1000) continue;
+      if (!sim || player.cashoutPending || player.balance < 1000) continue;
       const amount = Math.min(Math.floor(player.balance / 100), Math.round(sim.unit * sim.tilt));
       table.bet(player, amount);
     }

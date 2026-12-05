@@ -145,3 +145,15 @@ test('dealer blackjack peeks before a player decision', async () => {
   assert.equal(events.some(({ type }) => type === 'turn'), false);
   assert.equal(events.find(({ type }) => type === 'dealer_done').data.blackjack, true);
 });
+
+test('crossing the cut card completes settlement before shuffling and burns one card', async () => {
+  const { table, events } = scriptedRound([], ['stand']);
+  table.shoe.dealt = 233;
+  table.shoe.cards.splice(233, 4, ...cards('K', '9', 'J', '8'));
+  await table.run();
+  const types = events.map(({ type }) => type);
+  assert.equal(types.filter((type) => type === 'card').length, 4);
+  assert.ok(types.indexOf('settle') < types.lastIndexOf('shuffle'));
+  assert.equal(table.shoe.snapshot().remaining, 311);
+  assert.equal(table.shoe.snapshot().shoeId, 't1-s2');
+});

@@ -63,9 +63,12 @@ export class Casino extends EventEmitter {
         record: (net) => { this.ggr -= net; this.handsPlayed++; },
       });
     });
+    for (const table of this.tables) crowd.fill(table, false);
     this.publish('reset', null, { seed, speed });
-    for (const table of this.tables) crowd.fill(table);
     this.publish('snapshot', null, this.snapshot());
+    for (const table of this.tables) {
+      for (const player of table.seats) if (player) this.announceJoin(table, player);
+    }
     queueMicrotask(() => {
       if (clock.closed) return;
       for (const table of this.tables) {
@@ -97,10 +100,14 @@ export class Casino extends EventEmitter {
     return player;
   }
 
-  join(table, player) {
-    const { playerId, name, seat, avatar, balance } = player;
+  join(table, player, announce = true) {
     player.active = true;
-    table.seats[seat] = player;
+    table.seats[player.seat] = player;
+    if (announce) this.announceJoin(table, player);
+  }
+
+  announceJoin(table, player) {
+    const { playerId, name, seat, avatar, balance } = player;
     this.publish('player_join', table.id, { playerId, name, seat, avatar, balance: euro(balance) });
   }
 
@@ -108,7 +115,7 @@ export class Casino extends EventEmitter {
     const { playerId, seat, token } = player;
     player.active = false;
     table.seats[seat] = null;
-    this.tokens.delete(token);
+    if (!player.balance) this.tokens.delete(token);
     this.publish('player_leave', table.id, { playerId, seat, reason });
   }
 
@@ -130,7 +137,7 @@ export class Casino extends EventEmitter {
 
   async session({ name, depositEur, card, email, tableId = 't1', payout }) {
     if (typeof name !== 'string' || name.trim().length === 0 || name.length > 64 ||
-      (card !== undefined && (typeof card !== 'string' || !card.startsWith('pm_card_'))) ||
+      (card !== undefined && (typeof card !== 'string' || !card.startsWith('pm_'))) ||
       (email !== undefined && (typeof email !== 'string' || email.length > 254)) || !payoutValid(payout)) {
       throw new CasinoError('bad_session', 'Invalid session details');
     }
@@ -165,9 +172,10 @@ export class Casino extends EventEmitter {
     return table;
   }
 
-  player(token) {
+  player(token, requireSeat = true) {
     const player = this.tokens.get(token);
     if (!player) throw new CasinoError('unauthorized', 'A valid Bearer token is required', 401);
+    if (requireSeat && !player.active) throw new CasinoError('not_seated', 'The player has left the table', 409);
     if (player.cashoutPending) throw new CasinoError('cashout_pending', 'Cashout is in progress', 409);
     return player;
   }
@@ -183,9 +191,9 @@ export class Casino extends EventEmitter {
   }
 
   cashout(token, { amountEur } = {}) {
-    const player = this.player(token);
+    const player = this.player(token, false);
     const table = this.table(player.tableId);
-    if (player.hands.length && table.phase !== 'pause') {
+    if (player.active && player.hands.length && table.phase !== 'pause') {
       throw new CasinoError('round_in_progress', 'Cashout is available after the wager settles', 409);
     }
     const cents = amountEur === undefined ? player.balance : toCents(amountEur);
@@ -213,7 +221,8 @@ export class Casino extends EventEmitter {
       if (!table.clock.closed) {
         if (ok) {
           this.cashouts += cents;
-          this.leave(table, player, reason);
+          if (player.active) this.leave(table, player, reason);
+          else if (!player.balance) this.tokens.delete(player.token);
         }
         this.publish('payment', table.id, payment);
       }
