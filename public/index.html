@@ -38,7 +38,7 @@
     </section>
 
     <footer class="keys" id="keys">
-      <span><b class="kbd">F</b>floor</span><span><b class="kbd">T</b>table</span><span><b class="kbd">J</b>journey</span><span><b class="kbd">S</b>scale</span><span><b class="kbd">W</b>zoom</span>
+      <span><b class="kbd">←</b><b class="kbd">→</b>story</span><span><b class="kbd">F</b>floor</span><span><b class="kbd">T</b>table</span><span><b class="kbd">J</b>journey</span><span><b class="kbd">S</b>scale</span><span><b class="kbd">W</b>zoom</span>
       <span><b class="kbd">1</b><b class="kbd">2</b><b class="kbd">3</b>speed</span><span><b class="kbd">R</b>reset</span><span><b class="kbd">?</b></span>
     </footer>
   </aside>
@@ -48,19 +48,18 @@
     <div class="plan-host" id="plan"></div>
     <canvas class="amb" id="amb" aria-hidden="true"></canvas>
 
-    <div class="titleblock">
-      <div><span class="cap">Drawing</span><b>HE-01 · Salon floor, level 0</b></div>
-      <div><span class="cap">Scale</span><b>1:100</b></div>
-      <div><span class="cap">Clock</span><b id="clock">—</b></div>
-      <div><span class="cap">Speed</span><span class="seg" id="speed"><button data-s="1">1×</button><button data-s="10">10×</button><button data-s="50">50×</button></span></div>
     </div>
-
+    <div class="story glass off" id="story" aria-live="polite"></div>
+    <div class="dock glass">
+      <span class="cap">Clock</span><b id="clock">—</b><span class="sep"></span>
+      <span class="seg" id="speed"><button data-s="1">1×</button><button data-s="10">10×</button><button data-s="50">50×</button></span><span class="sep"></span>
+      <span class="steps"><button id="stPrev" title="Previous (←)">‹</button><span class="n" id="stepN">1 / 10</span><button id="stNext" title="Next (→ / Space)">›</button></span>
     </div>
     <div class="legend" id="legend" hidden>
       <div><b class="kbd">F</b> floor — close everything</div><div><b class="kbd">T</b> table zoom · most suspicious player</div>
       <div><b class="kbd">J</b> journey · deposit → play → cash-out</div><div><b class="kbd">S</b> scale · the whole operation</div>
       <div><b class="kbd">W</b> wide / close floor</div><div><b class="kbd">1</b><b class="kbd">2</b><b class="kbd">3</b> speed 1× · 10× · 50×</div>
-      <div><b class="kbd">R</b> reset (seed 7)</div><div><b class="kbd">Esc</b> close</div>
+      <div><b class="kbd">→</b><b class="kbd">Space</b> next story step · <b class="kbd">←</b> back</div><div><b class="kbd">R</b> reset (seed 7)</div><div><b class="kbd">Esc</b> close</div>
     </div>
   </main>
 

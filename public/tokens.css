@@ -1,8 +1,10 @@
 /* House Edge design tokens — shared by floor, table, journey, scale. Orchestrator-owned. */
 @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;1,8..60,300;1,8..60,400&family=Geist:wght@300;400;500&family=Geist+Mono:wght@400;500&display=swap');
 :root{
-  --bg:#0a0a0a; --g1:#1a1a1a; --g2:#2a2a2a; --g3:#6b6b6b; --g4:#9a9a9a; --text:#ededed;
-  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16);
+  --bg:#1a181c; --g1:#232026; --g2:#34303a; --g3:#8d8792; --g4:#bcb6bf; --text:#f3efe9; /* warm charcoal, cozy-tech */
+  --line:rgba(255,240,225,.08); --line-strong:rgba(255,240,225,.16);
+  --surface:#211e23; --surface-2:#29252b; --felt:#2f4038; --felt-rim:#4a5d52; --lamp:255,214,160;
+  --hi:inset 0 1px 0 rgba(255,245,230,.07); --shadow:0 1px 2px rgba(0,0,0,.25),0 8px 28px rgba(0,0,0,.28); --r:12px;
   --amber:#e8a33d; --red:#e5484d;            /* suspicion only */
   --sans:'Geist',ui-sans-serif,system-ui,-apple-system,'Helvetica Neue',sans-serif;
   --serif:'Source Serif 4',Georgia,'Times New Roman',serif; /* headlines, big figures, wordmark; italic for the key phrase */
@@ -10,10 +12,10 @@
   --ease:cubic-bezier(.2,.7,.2,1); --t-fast:200ms; --t:300ms; --t-slow:400ms;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
   --fs-cap:10px; --fs-small:12px; --fs-body:14px; --fs-h:20px; --fs-fig:96px;
-  --dotgrid:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px) 0 0/16px 16px;
+  --dotgrid:radial-gradient(rgba(255,240,225,.03) 1px,transparent 1px) 0 0/18px 18px;
 }
 .cap{font:500 var(--fs-cap)/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--g3)}
 .num{font-variant-numeric:tabular-nums}
 .fig{font:300 var(--fs-fig)/.95 var(--serif);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text)}
-.kbd{font:500 9px/1 var(--mono);color:var(--g4);border:1px solid var(--line-strong);border-radius:3px;padding:2px 4px}
+.kbd{font:500 9px/1 var(--mono);color:var(--g4);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:rgba(255,245,230,.04)}
 .h{font:400 var(--fs-h)/1.1 var(--serif);letter-spacing:-.015em}.h em,.fig em{font-style:italic}
