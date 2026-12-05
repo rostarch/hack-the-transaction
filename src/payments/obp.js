@@ -35,11 +35,45 @@ async function directLogin(e) {
   return (await res.json()).token;
 }
 
-async function obpGet(e, path) {
-  const res = await fetch(`${e.base}${path}`, {
-    headers: { Authorization: `DirectLogin token="${token}"` }, signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`GET ${path} http ${res.status}`);
-  return res.json();
+async function obpReq(e, method, path, body) {
+  const res = await fetch(`${e.base}${path}`, { method,
+    headers: { Authorization: `DirectLogin token="${token}"`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(8000) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(`${method} ${path} http ${res.status}`); err.status = res.status; err.body = j; throw err; }
+  return j;
+}
+const obpGet = (e, path) => obpReq(e, 'GET', path);
+
+// ---- live backend: real OBP bank, accounts, historical transactions --------
+const LIVE_BANK = 'house-edge-bank';
+const FUNDING = 'he-funding';
+const liveReady = new Map(); // accountId -> true once created + funded on real OBP
+let userId = null;
+async function ensureLiveAccount(e, accountId, balanceEur, monthlyIncomeEur) {
+  if (liveReady.has(accountId)) return;
+  const put = (id, label) => obpReq(e, 'PUT', `/obp/v5.0.0/banks/${LIVE_BANK}/accounts/${id}`, {
+    user_id: userId, label, product_code: 'HE', balance: { currency: 'EUR', amount: '0' }, branch_id: 'MAIN',
+    account_routings: [{ scheme: 'OBP', address: id }] }).catch((err) => { if (err.status !== 400 && err.status !== 409) throw err; });
+  if (!liveReady.has(FUNDING)) { await put(FUNDING, 'Employer / funding'); liveReady.set(FUNDING, true); }
+  await put(accountId, `player ${accountId}`);
+  const tx = (amount, description, daysAgo) => {
+    const d = new Date(Date.now() - daysAgo * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
+    return obpReq(e, 'POST', `/obp/v4.0.0/banks/${LIVE_BANK}/management/historical/transactions`, {
+      from_account_id: FUNDING, to_account_id: accountId, value: { currency: 'EUR', amount: amount.toFixed(2) },
+      description, posted: d, completed: d, type: 'SANDBOX_TAN', charge_policy: 'SHARED' });
+  };
+  for (const m of [61, 31, 1]) await tx(monthlyIncomeEur, 'SALARY', m);
+  const rest = balanceEur - 3 * monthlyIncomeEur;
+  if (rest > 0) await tx(rest, 'SAVINGS', 90);
+  liveReady.set(accountId, true);
+}
+async function liveAffordability(e, accountId) {
+  const acc = await obpGet(e, `/obp/v4.0.0/banks/${LIVE_BANK}/accounts/${accountId}/owner/account`);
+  const txs = await obpGet(e, `/obp/v3.0.0/banks/${LIVE_BANK}/accounts/${accountId}/owner/transactions`);
+  const sal = (txs.transactions || []).filter((t) => t.details?.description === 'SALARY').map((t) => Math.abs(Number(t.details.value.amount)));
+  return { balanceEur: Number(acc.balance?.amount || 0),
+    monthlyIncomeEur: sal.length ? Math.round(sal.reduce((a, b) => a + b, 0) / sal.length * 100) / 100 : 0, backend: 'live' };
 }
 
 export async function initObp() {
@@ -54,8 +88,13 @@ export async function initObp() {
     const ents = (me.entitlements?.list || []).map((x) => x.role_name);
     const needed = ['CanCreateBank', 'CanCreateHistoricalTransaction'];
     const ok = needed.every((r) => ents.includes(r)) || ents.includes('CanCreateEntitlementAtAnyBank');
+    userId = me.user_id;
+    if (ok) await obpReq(e, 'POST', '/obp/v5.0.0/banks', { id: LIVE_BANK, bank_code: 'HEDGE', full_name: 'House Edge Player Bank',
+      logo: '', website: '', bank_routings: [{ scheme: 'OBP', address: LIVE_BANK }] }).catch((err) => { if (err.status >= 500) throw err; });
+    const host = new URL(e.base).hostname;
+    const where = /localhost|127\.0\.0\.1/.test(host) ? 'OBP-API (self-hosted): live' : 'OBP sandbox: live';
     state = ok
-      ? { backend: 'live', label: 'OBP sandbox: live', entitlements: ents, reason: 'roles granted' }
+      ? { backend: 'live', label: where, entitlements: ents, reason: 'roles granted' }
       : { backend: 'local', label: LOCAL_LABEL, entitlements: ents, reason: 'login ok, roles pending' };
   } catch (err) {
     state = { backend: 'local', label: LOCAL_LABEL, entitlements: [], reason: String(err.message) };
@@ -86,12 +125,19 @@ export async function createAccount({ accountId, owner, balanceEur, monthlyIncom
 
 export async function getAffordability(accountId) {
   const rec = localAccounts.get(accountId);
-  if (!rec) return { balanceEur: 0, monthlyIncomeEur: 0, backend: state.backend };
+  if (rec && state.backend === 'live') {
+    try {
+      const e = env();
+      await ensureLiveAccount(e, accountId, Number(rec.account.balance.amount), rec.transactions.transactions[0] ? Number(rec.transactions.transactions[0].details.value.amount) : 0);
+      return await liveAffordability(e, accountId);
+    } catch (err) { /* fall through to local record, labelled */ state.lastError = String(err.message); }
+  }
+  if (!rec) return { balanceEur: 0, monthlyIncomeEur: 0, backend: 'local' };
   const balanceEur = Number(rec.account.balance.amount);
   const salaries = rec.transactions.transactions.filter((t) => t.details.description === 'SALARY')
     .map((t) => Number(t.details.value.amount));
   const monthlyIncomeEur = salaries.length ? salaries.reduce((a, b) => a + b, 0) / salaries.length : 0;
-  return { balanceEur, monthlyIncomeEur: Math.round(monthlyIncomeEur * 100) / 100, backend: state.backend };
+  return { balanceEur, monthlyIncomeEur: Math.round(monthlyIncomeEur * 100) / 100, backend: 'local' };
 }
 
 export async function publicBanks() {
