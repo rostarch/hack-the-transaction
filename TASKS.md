@@ -11,3 +11,5 @@
 | C4A | scale + journey + presenter + join | codex | in-progress | agent/codex-C4A | src/scale/**, src/journey/**, public/join.html, server routes | npm test | per v2.2 |
 | C4B | table zoom + journey views (Sonnet) | claude | in-progress | agent/claude-C4B | public/views/** | screenshots | judge-obvious, minimal |
 | C3F1 | floor plan + layout (Opus, small run) | claude | in-progress | agent/claude-C3F1 | public/index.html, public/app.js, public/style.css, public/floor-plan.js | screenshot | plan floor |
+| C3F2 | floor life + money lines + one-page integration (Opus) | claude | in-progress | agent/claude-C3F2 | public/index.html, app.js, style.css, floor-plan.js, ambient.js | screenshot | |
+| C4C | scale view (Opus) | claude | in-progress | agent/claude-C4C | public/views/scale.* | screenshot | |
