@@ -28,7 +28,7 @@
     g.path = path.map((k, i) => jit(G[k], i === path.length - 1 ? G[k].r : 9)); g.at = dest;
   }
   function crowd() {
-    const G = C.graph.nodes, spots = Object.keys(G).filter((k) => G[k].spot), n = 46;
+    const G = C.graph.nodes, spots = Object.keys(G).filter((k) => G[k].spot), n = 0; /* no decorative wandering specks */
     guests = Array.from({ length: n }, () => {
       const at = spots[Math.floor(rnd() * spots.length)], p = jit(G[at], G[at].r);
       return { x: p.x, y: p.y, at, path: [], wait: rr(0, 14), v: rr(22, 62), a: rr(0.16, 0.34), r: rr(1.8, 2.8), ph: rr(0, 6.28) };
