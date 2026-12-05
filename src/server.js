@@ -7,6 +7,9 @@ import * as payments from './payments/index.js';
 import { Casino } from './casino/index.js';
 import { CasinoError } from './casino/money.js';
 import { createDetector } from './detector/index.js';
+import { createJourney } from './journey/index.js';
+import { createScale } from './scale/index.js';
+import { renderReport } from './scale/report.js';
 import { stripeMode, runPaymentSample } from './payments/stripe.js';
 import * as obp from './payments/obp.js';
 import { adapt, buildPaymentSample, DEFAULT_RULES, initialAttackerParams, runRound } from './engine/index.js';
@@ -186,6 +189,9 @@ export function createServer(options = {}) {
     for (const client of clients) write(client, message);
   });
   const detector = createDetector(casino);
+  const journey = createJourney(casino, detector);
+  const scale = createScale();
+  let presenter = { act: 'floor', playerId: null };
   casino.holdPolicy = detector.holdPolicy;
   casino.suspicion = () => detector.snapshot().players;
   // The casino announces its initial roster during construction.
@@ -205,6 +211,43 @@ export function createServer(options = {}) {
           return json(response, casino.snapshot());
         case 'GET /api/suspicion':
           return json(response, detector.snapshot());
+        case 'GET /api/journey':
+          return json(response, journey.get());
+        case 'POST /api/scale/run': {
+          const { hands = 300, seed = 7, rules = {} } = await body(request);
+          if (!Number.isInteger(hands) || hands < 1 || hands > 3000) throw new BadRequest('Hands must be an integer from 1 to 3000');
+          if (!Number.isSafeInteger(seed)) throw new BadRequest('Seed must be an integer');
+          return json(response, await scale.run({ hands, seed, rules: validatePatch(rules) }));
+        }
+        case 'POST /api/scale/apply': {
+          const { suggestionId } = await body(request);
+          if (typeof suggestionId !== 'string' || !suggestionId) throw new BadRequest('Expected a suggestion id or all');
+          const result = await scale.apply(suggestionId);
+          if (!result) throw new BadRequest('No scale run or unknown suggestion id');
+          return json(response, result);
+        }
+        case 'GET /api/scale/report': {
+          const report = renderReport(await scale.report(), adapter.status());
+          response.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Disposition': 'inline',
+          });
+          return response.end(report);
+        }
+        case 'GET /api/presenter':
+          return json(response, presenter);
+        case 'POST /api/presenter': {
+          const { act, playerId = null } = await body(request);
+          if (!['floor', 'table', 'journey', 'scale'].includes(act) ||
+            (playerId !== null && (typeof playerId !== 'string' || !playerId.trim()))) {
+            throw new BadRequest('Invalid presenter act or player id');
+          }
+          presenter = { act, playerId };
+          casino.publish('presenter', null, presenter);
+          return json(response, presenter);
+        }
+        case 'GET /join':
+          return await staticFile('/join.html', response);
         case 'GET /api/stream':
           response.writeHead(200, {
             'Content-Type': 'text/event-stream; charset=utf-8',
@@ -237,6 +280,11 @@ export function createServer(options = {}) {
         case 'GET /admin/payments':
           return json(response, adapter.status());
         default:
+          if (request.method === 'GET' && /^\/api\/journey\/[^/]+$/.test(path)) {
+            const result = journey.get(path.slice('/api/journey/'.length));
+            if (!result.player) return json(response, { error: 'unknown_player', message: 'Unknown player' }, 404);
+            return json(response, result);
+          }
           if (request.method === 'GET' && !path.startsWith('/api/') && !path.startsWith('/admin/')) {
             return await staticFile(path, response);
           }
