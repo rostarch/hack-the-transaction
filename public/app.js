@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const eur = (n) => (n < 0 ? '−€' : '€') + Math.abs(Math.round(n || 0)).toLocaleString('en-US');
 const LV = { calm: 0, watch: 1, review: 2, hold: 3 };
 const GLYPH = { s: '♠︎', h: '♥︎', d: '♦︎', c: '♣︎' };
-const W = 440, H = 312, CX = 220, CY = 56, RX = 200, RY = 205, SHOE = { x: 367, y: 44 };
+const W = 440, H = 338, CX = 220, CY = 56, RX = 200, RY = 205, SHOE = { x: 367, y: 44 };
 
 const S = { tbl: {}, order: [], players: {}, bal: {}, totals: {}, speed: 1, t: 0, susp: {}, alerts: [], holds: [], cnt: {}, bets: {}, view: 'floor', focus: null };
 const inst = {}; // tableId -> [table instances]
@@ -120,7 +120,7 @@ function makeTable(tid, big) {
   const q = (s) => el.querySelector(s);
   const seats = [...Array(7)].map((_, k) => {
     const s = el.querySelector(`.seat[data-k="${k}"]`), p = seatPos(k, 0, 0, 0, 0);
-    const sp = seatPos(k, 1, 1, 10, 16), cp = seatPos(k, 0.8, 0.8), hp = seatPos(k, 0.58, 0.58);
+    const sp = seatPos(k, 1, 1, 20, 24), cp = seatPos(k, 0.8, 0.8), hp = seatPos(k, 0.58, 0.58);
     s.style.left = sp.x - 15 + 'px'; s.style.top = sp.y - 15 + 'px';
     const chips = el.querySelector(`.chips[data-k="${k}"]`); chips.style.left = cp.x + 'px'; chips.style.top = cp.y + 'px';
     const hand = el.querySelector(`.hand[data-k="${k}"]`); hand.style.left = hp.x + 'px'; hand.style.top = hp.y + 'px';
@@ -131,7 +131,7 @@ function makeTable(tid, big) {
     update() {
       const t = S.tbl[tid]; if (!t) return;
       q('.ttl').innerHTML = `${esc(t.name)}<small>${esc(t.phase || '')}</small>`;
-      syncCards(dealer, t.dealer.cards || [], CX, 92, 14);
+      syncCards(dealer, t.dealer.cards || [], CX, 92, 20);
       const tc = tcOf(tid), hv = Math.max(0, Math.min(1, (tc + 3) / 9));
       const b = q('.heat b'); b.style.height = Math.max(6, hv * 100) + '%'; b.style.backgroundColor = heatColor(hv);
       const lb = q('.heatlbl'), fav = tc >= 2;
@@ -147,7 +147,7 @@ function makeTable(tid, big) {
           v.av.textContent = initials(s.name); v.nm.textContent = s.name; v.av.onclick = () => openFocus(s.playerId);
         }
         const cards = (s.hands || []).flatMap((h) => h.cards || []);
-        syncCards(v.hand, cards, v.hp.x, v.hp.y, 8);
+        syncCards(v.hand, cards, v.hp.x, v.hp.y, 12);
         const h0 = (s.hands || [])[0]; v.hand.querySelector('.tot').textContent = h0 && h0.total ? h0.total : '';
         setChips(v, (s.hands || []).reduce((a, h) => a + (h.bet || 0), 0));
         if (s.floats && s.floats.length) { s.floats.splice(0).forEach((f) => floatAt(v.s, f)); }
@@ -189,7 +189,8 @@ function ensureTables() {
 }
 function fit() {
   const room = $('room'); if (!room.children.length) return;
-  const cw = room.clientWidth / 3 - 6, ch = room.clientHeight / 2 - 4, s = Math.min(cw / W, ch / H);
+  const cols = room.children.length <= 4 ? 2 : 3; room.style.gridTemplateColumns = `repeat(${cols},1fr)`;
+  const cw = room.clientWidth / cols - 10, ch = room.clientHeight / 2 - 6, s = Math.min(cw / W, ch / H);
   for (const cell of room.children) { cell.style.width = W * s + 'px'; cell.style.height = H * s + 'px'; cell.firstChild.style.transform = `scale(${s})`; }
   if (S.focus) fitFocus();
 }
@@ -250,7 +251,7 @@ function paintPanel() {
     w._s = ws;
     w.innerHTML = top.length ? top.map((s) => { const p = S.players[s.playerId] || {}, r = (s.reasons || []).slice().sort((a, b) => b.strength - a.strength)[0];
       return `<div class="wrow" data-p="${esc(s.playerId)}"><div class="av" style="background:${esc(p.avatar || '#c9a96e')};color:${lum(p.avatar) > 0.5 ? '#101010' : '#f3eee4'}">${initials(s.name)}</div>
-      <div><div class="n">${esc(s.name)} <span class="pill ${s.level}">${s.level}</span></div><div class="r">${r ? esc(r.label) : 'No pattern yet'}</div></div>${spark(s.history)}</div>`; }).join('')
+      <div><div class="n">${esc(s.name)} <span class="pill ${s.level}">${s.level}</span></div><div class="r">${s.level === 'calm' ? 'Nothing unusual' : r ? esc(r.label) : 'No pattern yet'}</div></div>${spark(s.history)}</div>`; }).join('')
       : '<div class="empty-note">The floor is calm. No one is being watched.</div>';
     w.querySelectorAll('.wrow').forEach((n) => (n.onclick = () => openFocus(n.dataset.p)));
   }
@@ -342,6 +343,6 @@ function cage(p) {
     const time = new Date().toTimeString().slice(0, 8);
     return `<div class="crow"><span>${x._time || (x._time = time)}</span><span class="av" style="background:${esc(pl.avatar || '#8b8478')}">${esc(name.slice(0, 2).toUpperCase())}</span>
       <span class="nm">${esc(name)}</span><span>${out ? 'Cash-out · bank transfer' : 'Deposit · card'}</span>
-      <span class="amt ${out ? 'out' : ''}">${out ? '−' : '+'}€${Number(x.amountEur).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span class="tags">${tags.join('')}</span></div>`;
+      <span class="camt ${out ? 'out' : ''}">${out ? '−' : '+'}€${Number(x.amountEur).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span class="tags">${tags.join('')}</span></div>`;
   }).join('');
 }

@@ -36,6 +36,14 @@ function correlation(bets, minimum) {
   return betVariance && countVariance ? covariance / Math.sqrt(betVariance * countVariance) : 0;
 }
 
+// Ratio of average bet when the deck is hot (TC >= 2) vs neutral/cold (TC <= 0). Robust to long flat-bet stretches.
+function heatRatio(bets) {
+  const hot = bets.filter((b) => b.count >= 2).map((b) => b.amount), cold = bets.filter((b) => b.count <= 0).map((b) => b.amount);
+  if (hot.length < 4 || cold.length < 8) return { ratio: 1, hot: hot.length };
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  return { ratio: avg(hot) / avg(cold), hot: hot.length };
+}
+
 function timingSpread(times) {
   const mean = times.reduce((sum, time) => sum + time, 0) / times.length;
   const variance = times.reduce((sum, time) => sum + (time - mean) ** 2, 0) / times.length;
@@ -105,11 +113,13 @@ export function createDetector(casino) {
       reasons.push({ id, label, detail, strength, contribution });
     }
 
+    const heat = heatRatio(player.bets);
     add('bet_count', 'Bets big only when the deck favours him',
-      'r = ' + r.toFixed(2) + ' over ' + player.bets.length + ' hands', clamp((r - 0.15) / 0.45), 0.55);
+      'bets ' + heat.ratio.toFixed(1) + '× more when the deck is hot (' + heat.hot + ' hot hands, r = ' + r.toFixed(2) + ')',
+      Math.max(clamp((heat.ratio - 1.6) / 1.8), player.bets.length >= 40 ? clamp((r - 0.35) / 0.4) : 0), 0.55);
     add('accuracy', 'Plays like a textbook: ' + percent(rate) + ' perfect',
       percent(rate) + ' vs typical ' + percent(typical),
-      clamp((rate - typical) / 0.08), 0.45,
+      player.decisions.length >= 30 ? clamp((rate - Math.max(typical, 0.88) - 0.03) / 0.06) : 0, 0.45,
       playWeight(Math.min(hands, player.decisions.length)));
     add('timing', 'Reacts like a metronome',
       'decision times vary ±' + percent(spread) + ' (humans ±60%)',

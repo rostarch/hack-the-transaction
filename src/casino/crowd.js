@@ -24,7 +24,7 @@ export class Crowd {
     const name = rng.pick(names) + '_' + rng.int(10, 99);
     const player = this.casino.newPlayer(table, seat, name, rng.pick(colors), 'sim');
     player.sim = {
-      rng, unit: rng.pick([10, 15, 20, 25, 30, 40, 50]), mistakeRate: rng.int(5, 15) / 100,
+      rng, unit: rng.pick([10, 15, 20, 25, 30, 40, 50]), mistakeRate: rng.int(9, 18) / 100,
       median: rng.int(1800, 4000), sigma: rng.int(5, 9) / 10,
       tilt: 1, reloads: rng.int(0, 2),
     };

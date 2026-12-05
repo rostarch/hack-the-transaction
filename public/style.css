@@ -43,7 +43,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* table */
 .tcell{position:relative}
 .tscale{transform-origin:0 0;position:absolute;left:0;top:0}
-.tbl{position:relative;width:440px;height:312px}
+.tbl{position:relative;width:440px;height:338px}
 .tbl .ttl{position:absolute;left:10px;top:6px;font-family:var(--serif);font-size:17px;color:var(--ivory);letter-spacing:.02em}
 .tbl .ttl small{font-family:var(--sans);font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-left:10px}
 .felt{position:absolute;left:20px;top:56px;width:400px;height:205px;border-radius:0 0 200px 200px/0 0 205px 205px;
@@ -159,14 +159,32 @@ kbd{font:500 10px var(--sans);border:1px solid rgba(255,255,255,.15);border-radi
 .cage-h h3{font-family:var(--serif);font-weight:500;font-size:19px;color:var(--ivory);margin:0}
 .cage-rows{overflow:hidden;display:flex;flex-direction:column}
 .cage-rows .empty{color:var(--muted);font-family:var(--serif);font-style:italic;padding:8px 0}
-.crow{display:grid;grid-template-columns:62px 26px 150px 150px 110px 1fr;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);animation:fadein .9s var(--ease)}
+.crow{display:grid;grid-template-columns:58px 22px 104px 138px 92px 1fr;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);animation:fadein .9s var(--ease)}
 .crow .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 9px var(--sans);color:#0b0b0c}
 .crow .nm{color:var(--ivory)}
-.crow .amt{font-family:var(--serif);font-size:17px;color:var(--ivory);text-align:right}
-.crow .amt.out{color:var(--gold)}
+.crow .camt{font-family:var(--serif);font-size:17px;color:var(--ivory);text-align:right}
+.crow .camt.out{color:var(--gold)}
 .crow .tags{display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden}
 .tag{border:1px solid var(--line);border-radius:2px;padding:2px 7px;font-size:10px;letter-spacing:.06em;white-space:nowrap;color:var(--muted);text-decoration:none}
 .tag.ok{color:#a9c7a0;border-color:rgba(169,199,160,.25)}
 .tag.held{color:#e08a7f;border-color:rgba(194,69,61,.45);background:rgba(194,69,61,.08)}
 .tag.warn{color:#d9a441;border-color:rgba(217,164,65,.35)}
 a.tag:hover{color:var(--gold);border-color:rgba(201,169,110,.5)}
+
+/* the room: dark lacquer floor, faint carpet lattice, a pool of warm light over each table */
+.stage{background:
+  radial-gradient(ellipse 60% 50% at 50% 38%,rgba(201,169,110,.035),transparent 70%),
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='44'><path d='M22 0L44 22L22 44L0 22Z' fill='none' stroke='%23c9a96e' stroke-opacity='.035' stroke-width='1'/></svg>"),
+  radial-gradient(ellipse at 50% 40%,#141416,#0a0a0b 78%)}
+.tcell::before{content:"";position:absolute;left:-8%;right:-8%;top:-6%;bottom:-14%;pointer-events:none;
+  background:radial-gradient(ellipse 55% 50% at 50% 42%,rgba(236,214,170,.06),transparent 72%)}
+.felt{filter:saturate(1.05)}
+
+/* projector legibility: bigger cards, calmer seats */
+.card{left:-11px;top:-16px;width:22px;height:31px;border-radius:2.5px;font-size:10px}
+.card span{left:2.5px;top:2.5px}.card b{font-size:15px;bottom:2px}
+.tbl:not(.big) .amt{display:none}
+.tbl:not(.big) .heat{opacity:.6}
+.seat .nm{top:34px;font-size:10px;color:#a39b8e}
+.tbl:not(.big) .felt i{opacity:.6}
+.room{gap:14px 18px}

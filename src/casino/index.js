@@ -61,7 +61,7 @@ export class Casino extends EventEmitter {
     this.ggr = this.deposits = this.cashouts = this.handsPlayed = 0;
     const rng = createRng(seed);
     const crowd = new Crowd(this, rng.child('crowd'));
-    this.tables = tableNames.map((name, i) => {
+    this.tables = tableNames.slice(0, Math.min(6, Math.max(1, Number(process.env.TABLES ?? 4)))).map((name, i) => {
       const id = 't' + (i + 1);
       return new Table({ id, name, clock, rng: rng.child(id), crowd,
         emit: (type, tableId, data) => this.publish(type, tableId, data),
