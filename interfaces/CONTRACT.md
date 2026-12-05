@@ -130,3 +130,14 @@ Evidence is weighted by sample size (n/(n+k)), so scores rise gradually; with <1
 `GET /api/suspicion` → `{players:{[playerId]: <suspicion data>}, alerts:[last 30 alert data], holds:[...]}`; snapshot also gets `suspicion` (same players map).
 Cash-out policy: when a player at level `hold` cashes out, casino calls `payments.cashout({..., hold:{reason, risk}})`
 (status "held": balance debited, money not released) and `payments.flag({email, reason})`, then emits `hold`.
+
+## v2.2 — Journey, Scale, Presenter, Phone join (chunk 4, parallel)
+- `GET /api/journey[/:playerId]` (default = highest suspicion score, else marco_92) → see `interfaces/examples/journey.json`.
+  `steps[]` ordered by t: kind `deposit` | `signal` (first time a reason exceeds strength .5, with hand index) | `level` (watch/review/hold crossings) |
+  `cashout` | `hold`. Payment steps carry `stripe {paymentIntentId, dashboardUrl}` and `obp {backend, bankId, counterpartyBankId, transactionIds}`.
+- `POST /api/scale/run {hands?:300, seed?, rules?}` → `{rules, exposureEurMonth, grade:"A".."F", fraudBlockedPct, frictionPct, byAttacker:[{type,label,attempts,caught,leakedEur}],
+  curve:[{threshold, fraudBlockedPct, frictionPct, exposureEurMonth}] (for the fraud-vs-friction slider), suggestions:[{id,title,detail,rulePatch,savesEurMonth}]}`
+  built on the MVP arena engine (src/engine/**), deterministic per seed. `POST /api/scale/apply {suggestionId|"all"}` → `{before, after, roiPct, monthlyCostEur}`.
+  `GET /api/scale/report` → printable HTML red-team report (text/html; Content-Disposition inline).
+- `GET /api/presenter` → `{act:"floor"|"table"|"journey"|"scale", playerId|null}`; `POST /api/presenter {act, playerId?}` sets it and broadcasts SSE `presenter` event (same data). UI follows it.
+- `/join` → public/join.html: phone page. Name → `POST /api/session {name, depositEur:100, tableId:"t1"}` → seat; listens to SSE; bets €10 on `round_start`; Hit/Stand buttons on own `turn`; shows own cards + dealer cards; Leave = cashout.

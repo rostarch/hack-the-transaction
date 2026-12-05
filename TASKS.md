@@ -8,3 +8,5 @@
 | C3D | detector + hold policy | codex | in-progress | agent/codex-C3D | src/detector/**, test/detector.test.js, minimal src/casino/index.js + src/server.js wiring | npm test | marco reaches hold ~60 hands, crowd <70, held cashout |
 | C3U | luxury live floor UI | claude | in-progress | agent/claude-C3U | public/index.html, public/app.js, public/style.css, public/assets/** | load / | chic top-down floor, glows, watchlist, focus drawer |
 | C3U2 | floor redesign: plan x Swiss editorial (Opus) | claude | in-progress | agent/claude-C3U2 | public/index.html, public/app.js, public/style.css, public/assets/** | screenshot | hand-designed look |
+| C4A | scale + journey + presenter + join | codex | in-progress | agent/codex-C4A | src/scale/**, src/journey/**, public/join.html, server routes | npm test | per v2.2 |
+| C4B | table zoom + journey views (Sonnet) | claude | in-progress | agent/claude-C4B | public/views/** | screenshots | judge-obvious, minimal |

@@ -1,0 +1,17 @@
+{ "player": {"playerId":"p_marco_92","name":"marco_92","tableId":"t1","seat":5,"joinedT":1200},
+  "score": 90, "level": "hold", "hands": 80,
+  "steps": [
+    {"t":1200,"hand":0,"kind":"deposit","title":"Deposit €2,500 by card","detail":"New account, first minute","amountEur":2500,
+     "stripe":{"paymentIntentId":"pi_3UjHZ2K2Q1cq4Uy41OBUOUsY","dashboardUrl":"https://dashboard.stripe.com/acct_1UisvJK2Q1cq4Uy4/test/payments/pi_3UjHZ2K2Q1cq4Uy41OBUOUsY"},
+     "obp":{"backend":"sandbox","bankId":"houseedge01","counterpartyBankId":null,"transactionIds":["603a0567-18c2-4a98-b44d-9e91d9f15593"]}},
+    {"t":1250,"hand":0,"kind":"signal","id":"deposit","title":"Large first deposit on a brand-new account","detail":"First deposit of €2500 within a minute","strength":0.8},
+    {"t":9000,"hand":9,"kind":"signal","id":"timing","title":"Reacts like a metronome","detail":"decision times vary ±9% (humans ±60%)","strength":1},
+    {"t":13000,"hand":14,"kind":"level","level":"watch","score":40,"title":"Moved to WATCH"},
+    {"t":26000,"hand":27,"kind":"level","level":"review","score":73,"title":"Moved to REVIEW"},
+    {"t":30000,"hand":31,"kind":"signal","id":"accuracy","title":"Plays like a textbook: 100% perfect","detail":"100% vs typical 88%","strength":1},
+    {"t":42000,"hand":44,"kind":"signal","id":"bet_count","title":"Bets big only when the deck favours him","detail":"bets 3.1× more when the deck is hot","strength":0.62},
+    {"t":55000,"hand":57,"kind":"level","level":"hold","score":85,"title":"Moved to HOLD"},
+    {"t":80000,"hand":80,"kind":"hold","title":"Cash-out €2,075 held","detail":"Authorised in Stripe, not captured. Bank transfer to Lumen Neobank (LT) not sent.","amountEur":2075,"risk":90,
+     "stripe":{"paymentIntentId":"pi_3UjHthK2Q1cq4Uy40e8Tc7ay","dashboardUrl":"https://dashboard.stripe.com/acct_1UisvJK2Q1cq4Uy4/test/payments/pi_3UjHthK2Q1cq4Uy40e8Tc7ay"},
+     "obp":{"backend":"sandbox","bankId":"houseedge01","counterpartyBankId":"lumenneo01","transactionIds":[]}}
+  ] }
