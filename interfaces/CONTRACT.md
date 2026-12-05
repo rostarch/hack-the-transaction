@@ -147,3 +147,13 @@ Steps (ordered): `floor_calm`, `marco_flagged`, `table`, `journey_deposit`, `jou
 `GET /api/presenter` → `{index, step, act:"floor"|"table"|"journey"|"scale", sub, playerId, total}`. `POST /api/presenter/next` / `POST /api/presenter/prev` move one step (journey_signals
 advances `sub` through the journey's signal steps before moving on), `POST /api/presenter {index|step|act, playerId?}` jumps. Every change broadcasts SSE `presenter` with the same object.
 playerId defaults to the most suspicious player (else marco_92). Reset (`/api/reset`) sets index 0. Nothing advances on a timer.
+
+## v2.5 — Detector lab (continuous auto-tuning arms race)  [backend: src/lab, ticket C14]
+Background loop (deterministic seed, one round every ~1.5 s wall time; starts with the server unless `LAB=off`). Each round runs a fast OFFLINE simulation (never touches the live tables or payments) of humans with realistic mistakes (10–18% strategy errors, human timing spread) plus attacker variants through the real detector scoring with the lab's current config:
+`card_counter`, `bet_ramp`, `jitter_timing`, `humanlike` (deliberate mistakes), `fast_cashout`.
+Defender hill-climbs/mutates signal weights + sensitivity, keeps a change only if objective = exposureEur + frictionPenalty × humansFlagged improves. Red team: caught variants adapt (more timing jitter, smaller bet ramps, more deliberate mistakes, slower cash-out).
+- SSE `lab_round` (tableId null): `{round, seed, caughtPct, falsePosPct, exposureEur, weights:{betCount, accuracy, timing, fastCashout, payoutBank}, sensitivity, attackers:[{type, caught, adapted:string|null}], change:string}` — `change` is one plain-English sentence, e.g. "Attackers added timing jitter → raised timing weight 0.6→0.8" or "No improvement found — kept the current rules".
+- `GET /api/lab/state` → `{running, round, seed, autoTune, best:{weights, sensitivity, caughtPct, falsePosPct, exposureEur}, last: <lab_round data>}`
+- `GET /api/lab/history?limit=200` → `{rounds:[<lab_round data>]}` (oldest first, ring buffer 500)
+- `POST /api/lab/reset` `{seed?}` → `{ok, seed}`; restarts at round 0, emits `lab_round` for round 0.
+- `POST /api/lab/autotune` `{on:boolean}` → `{ok, autoTune}`. When on, the live detector config (v2.4 `/api/detector/config`) is set to the lab's best weights + sensitivity after each improving round (emits `detector_config`).
