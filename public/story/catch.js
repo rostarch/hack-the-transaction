@@ -30,7 +30,9 @@ export function mount(bus) {
 
   function data() {
     const p = pay || last;
-    if (!hold && !p) return null;
+    if (!hold && !p) return { amountEur: 2575, risk: 89, example: true,
+      stripe: { paymentIntentId: 'pi_example_marco92', customerId: 'cus_example_marco92' },
+      reasons: ['Bets big exactly when the deck is hot', 'Plays like a textbook: 100% perfect', 'Acts like a metronome'], t: Date.now() };
     const risk = hold?.risk ?? sus?.score ?? (p ? +(p.risk ?? p.stripe?.risk ?? 0) : 0) ?? 0;
     const h = hold || {};
     const reasons = (sus?.reasons || []).map((r) => r.label || r).filter(Boolean);
@@ -69,7 +71,7 @@ export function mount(bus) {
     $('.ct-risk').textContent = d.risk ?? '—';
     $('.ct-reasons').innerHTML = R.slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join('');
     $('.ct-created').textContent = d.t ? new Date(d.t).toLocaleString('en-GB') : '';
-    if (pi && /^pi_/.test(pi) && !/YzLk2eZvKYlo|waiting/.test(pi)) {
+    if (pi && /^pi_/.test(pi) && !/YzLk2eZvKYlo|waiting|example/.test(pi)) {
       link.hidden = false;
       link.href = `https://dashboard.stripe.com/test/payments/${pi}`;
       $('.ct-sample').textContent = '';
