@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>House Edge — Table & Journey preview</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="./views.css">
+<style>
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:400 14px/1.4 var(--sans)}
+body{display:flex;flex-direction:column}
+nav{flex:none;display:flex;gap:var(--s5);align-items:center;height:36px;padding:0 var(--s6);border-bottom:1px solid var(--line);font:500 11px/1 var(--mono);color:var(--g3)}
+nav a{color:var(--g3);text-decoration:none;display:flex;gap:6px;align-items:center} nav a.on{color:var(--text)} nav .sp{flex:1}
+#root{flex:1;min-height:0}
+</style></head><body>
+<nav><span class="cap">Preview</span><a href="#table" data-v="table">Table <span class="kbd">1</span></a><a href="#journey" data-v="journey">Journey <span class="kbd">2</span></a><span class="sp"></span><span id="who"></span></nav>
+<div id="root"></div>
+<script type="module">
+import { mountTable } from './table.js';
+import { mountJourney } from './journey.js';
+const S = { tbl: {}, susp: {}, cnt: {}, bets: {}, players: {} };
+const hiLo = (r) => (['2','3','4','5','6'].includes(r) ? 1 : ['10','J','Q','K','A'].includes(r) ? -1 : 0);
+const tcOf = (tid) => { const c = S.cnt[tid]; return c ? c.rc / Math.max((c.rem ?? 312) / 52, 0.5) : 0; };
+const cnt = (tid, c) => { if (c) (S.cnt[tid] ??= { rc: 0 }).rc += hiLo(c.rank); };
+function load(sn) {
+  S.tbl = {};
+  for (const t of sn.tables || []) { t.dealer ||= { cards: [] }; S.tbl[t.id] = t; (S.cnt[t.id] ??= { rc: 0 }).rem = t.shoe?.remaining; }
+  for (const p of sn.players || []) S.players[p.playerId] = p;
+  if (sn.suspicion) S.susp = sn.suspicion.players || sn.suspicion;
+}
+function apply(e) {
+  const d = e.data || {}, tid = e.tableId, t = S.tbl[tid];
+  switch (e.type) {
+    case 'hello': case 'snapshot': return load(d);
+    case 'reset': S.bets = {}; S.cnt = {}; S.susp = {}; return;
+    case 'shuffle': S.cnt[tid] = { rc: 0, rem: 312 }; return;
+    case 'suspicion': S.susp[d.playerId] = d; return;
+  }
+  if (!t) return;
+  const seat = (n) => t.seats.find((s) => s && s.seat === n);
+  switch (e.type) {
+    case 'round_start': t.phase = 'betting'; t.roundId = d.roundId; t.dealer = { cards: [] }; t.seats.forEach((s) => s && (s.hands = [])); break;
+    case 'bet': { const s = seat(d.seat); if (!s) break; s.hands = [{ cards: [], bet: d.amount }]; (S.bets[d.playerId] ??= []).push({ amt: d.amount, tc: tcOf(tid) }); if (S.bets[d.playerId].length > 60) S.bets[d.playerId].shift(); break; }
+    case 'card': { t.phase = 'dealing'; if (d.shoe) { (S.cnt[tid] ??= { rc: 0 }).rem = d.shoe.remaining; t.shoe = { ...t.shoe, ...d.shoe }; }
+      const c = d.faceUp === false ? null : d.card; cnt(tid, c);
+      if (d.to === 'dealer') { t.dealer.cards.push(c); t.dealer.total = d.total; }
+      else { const s = seat(d.seat); if (!s) break; s.hands ??= []; const h = (s.hands[d.handIndex] ??= { cards: [], bet: s.hands[0]?.bet || 0 }); h.cards.push(c); h.total = d.total; h.soft = d.soft; } break; }
+    case 'hole_reveal': { const i = t.dealer.cards.indexOf(null); if (i >= 0) t.dealer.cards[i] = d.card; else t.dealer.cards.push(d.card); cnt(tid, d.card); break; }
+    case 'turn': t.phase = 'players'; break;
+    case 'dealer_done': t.phase = 'dealer'; break;
+    case 'settle': t.phase = 'settle'; t.seats.forEach((s) => s && s.hands && s.hands.forEach((h) => (h.bet = 0))); break;
+    case 'player_join': t.seats = t.seats.filter((s) => s && s.seat !== d.seat); t.seats.push({ seat: d.seat, playerId: d.playerId, name: d.name, avatar: d.avatar, balance: d.balance, hands: [] }); break;
+    case 'player_leave': t.seats = t.seats.filter((s) => s && s.playerId !== d.playerId); break;
+  }
+}
+async function boot() {
+  try { load(await (await fetch('/api/state')).json()); } catch {}
+  try { const r = await (await fetch('/api/suspicion')).json(); S.susp = r.players || {}; } catch {}
+  const es = new EventSource('/api/stream'); es.onmessage = (m) => { try { apply(JSON.parse(m.data)); } catch {} };
+  setInterval(async () => { try { S.susp = { ...S.susp, ...((await (await fetch('/api/suspicion')).json()).players || {}) }; } catch {} }, 2000);
+}
+const pickPlayer = () => {
+  const q = new URLSearchParams(location.search).get('player'); if (q) return q;
+  const all = Object.values(S.players); const m = all.find((p) => p.name === 'marco_92');
+  if (m) return m.playerId;
+  const top = Object.values(S.susp).sort((a, b) => b.score - a.score)[0]; return top?.playerId || 'p_marco_92';
+};
+let cur = null, pid = null, tick = 0;
+function show(v) {
+  cur?.destroy(); clearInterval(tick); pid = pickPlayer();
+  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
+  document.getElementById('who').textContent = pid;
+  const root = document.getElementById('root'), go = (x) => (location.hash = x);
+  if (v === 'journey') { cur = mountJourney(root, { playerId: pid, onClose: () => go('table') }); tick = setInterval(() => cur.update(), 4000); }
+  else { cur = mountTable(root, { playerId: pid, getState: () => S, onClose: () => go('journey') }); tick = setInterval(() => cur.update(), 250); }
+}
+const route = () => show(location.hash === '#journey' ? 'journey' : 'table');
+addEventListener('hashchange', route);
+setInterval(() => { const n = pickPlayer(); if (n !== pid && !new URLSearchParams(location.search).get('player') && Object.values(S.players).some((p) => p.name === 'marco_92')) route(); }, 1000);
+addEventListener('keydown', (e) => { if (e.key === '1') location.hash = 'table'; if (e.key === '2') location.hash = 'journey'; });
+window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message)));
+await boot(); route();
+</script></body></html>
