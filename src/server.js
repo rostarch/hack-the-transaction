@@ -260,6 +260,21 @@ export function createServer(options = {}) {
           if (typeof on !== 'boolean') throw new BadRequest('Expected on to be a boolean');
           return json(response, lab.setAutoTune(on, applyLabConfig));
         }
+        case 'POST /api/lab/run': {
+          const { running } = await body(request);
+          if (typeof running !== 'boolean') throw new BadRequest('Expected running to be a boolean');
+          if (running) lab.start(); else lab.stop();
+          return json(response, lab.state());
+        }
+        case 'POST /api/lab/opts': {
+          const patch = await body(request);
+          return json(response, lab.setOpts(patch));
+        }
+        case 'POST /api/lab/apply': {
+          const cfg = toDetectorConfig(lab.state().best || lab.state().last || {});
+          const applied = applyLabConfig({ ...lab.state().best, weights: lab.state().best?.weights, sensitivity: lab.state().best?.sensitivity });
+          return json(response, { ok: true, config: applied || cfg });
+        }
         case 'GET /api/state':
           return json(response, casino.snapshot());
         case 'GET /api/suspicion':

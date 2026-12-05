@@ -18,15 +18,14 @@ const weights = Object.entries(signals).map(([key, label]) => {
   row.className = 'weight';
   const name = document.createElement('dt');
   name.textContent = label;
-  const track = document.createElement('div');
-  track.className = 'track';
-  track.setAttribute('aria-hidden', 'true');
-  const bar = track.appendChild(document.createElement('span'));
+  const input = document.createElement('input');
+  input.type = 'range'; input.min = '0'; input.max = '1'; input.step = '0.01'; input.value = '0';
+  input.setAttribute('aria-label', label);
   const value = document.createElement('dd');
   value.textContent = '—';
-  row.append(name, track, value);
+  row.append(name, input, value);
   byId('weights').append(row);
-  return { key, bar, value };
+  return { key, input, value };
 });
 const figures = [
   { node: byId('caught'), key: 'caughtPct', format: (value) => percent.format(value / 100) },
@@ -92,9 +91,12 @@ function seriesPath(key) {
 
 function renderLatest(round) {
   for (const figure of figures) animateFigure(figure, round[figure.key]);
-  for (const { key, bar, value } of weights) {
-    bar.style.width = `${round.weights[key] * 100}%`;
-    value.textContent = round.weights[key].toFixed(2);
+  if (!weightDirty) {
+    for (const { key, input, value } of weights) {
+      const v = Number(round.weights?.[key] ?? 0);
+      input.value = v;
+      value.textContent = v.toFixed(2);
+    }
   }
   byId('caught-line').setAttribute('d', seriesPath('caughtPct'));
   byId('false-line').setAttribute('d', seriesPath('falsePosPct'));
@@ -102,11 +104,33 @@ function renderLatest(round) {
   byId('round-range').textContent = first === round.round
     ? `Round ${first}`
     : `Rounds ${first}–${round.round}`;
+  const ticker = byId('round-ticker');
+  const label = `Round ${round.round}`;
+  if (ticker && ticker.dataset.round !== String(round.round)) {
+    ticker.dataset.round = String(round.round);
+    ticker.textContent = label;
+    ticker.classList.remove('pulse');
+    void ticker.offsetWidth;
+    ticker.classList.add('pulse');
+  }
 }
 
+function isStale(text) {
+  return /^\s*No improvement found/i.test(text || '');
+}
 function addFeedItem(round, animate) {
+  const text = round.change || '';
+  const head = feed.firstElementChild;
+  if (isStale(text) && head && isStale(head.dataset.base)) {
+    const n = Number(head.dataset.n || 1) + 1;
+    head.dataset.n = String(n);
+    head.textContent = `${head.dataset.base} (×${n})`;
+    return;
+  }
   const item = document.createElement('li');
-  item.textContent = round.change;
+  item.dataset.base = text;
+  item.dataset.n = '1';
+  item.textContent = text;
   if (animate) item.className = 'enter';
   feed.prepend(item);
   if (feed.children.length > 8) feed.lastElementChild.remove();
@@ -127,8 +151,8 @@ function replaceRounds(history) {
     figure.current = undefined;
     figure.node.textContent = '—';
   }
-  for (const { bar, value } of weights) {
-    bar.style.width = '0%';
+  for (const { input, value } of weights) {
+    if (!weightDirty) input.value = 0;
     value.textContent = '—';
   }
   byId('caught-line').removeAttribute('d');
@@ -342,6 +366,135 @@ async function discoverLab() {
     // The state snapshot and stream are enough to render the next rounds.
   }
 }
+
+let weightDirty = false;
+const trainStatus = byId('train-status');
+const btnRun = byId('btn-run');
+const btnReset = byId('btn-reset');
+const btnApply = byId('btn-apply');
+function setRunButton(running) {
+  if (!btnRun) return;
+  btnRun.textContent = running ? 'Pause' : 'Start';
+  btnRun.setAttribute('aria-pressed', running ? 'true' : 'false');
+  btnRun.classList.toggle('primary', running);
+}
+function showOpt(id, text) {
+  const out = byId(id);
+  if (out) out.value = text;
+}
+for (const { key, input, value } of weights) {
+  input.addEventListener('input', () => {
+    weightDirty = true;
+    value.textContent = Number(input.value).toFixed(2);
+  });
+  input.addEventListener('change', () => {
+    weightDirty = true;
+    void request('/api/lab/opts', {
+      weights: Object.fromEntries(weights.map((w) => [w.key, Number(w.input.value)])),
+    }).catch(() => {});
+  });
+}
+btnReset?.addEventListener('click', async () => {
+  btnReset.disabled = true;
+  trainStatus.textContent = 'Resetting…';
+  try {
+    await request('/api/lab/reset', {});
+    weightDirty = false;
+    const state = await request('/api/lab/state');
+    const history = await request('/api/lab/history?limit=' + roundLimit).catch(() => ({ rounds: state.last ? [state.last] : [] }));
+    replaceRounds(history.rounds?.length ? history.rounds : (state.last ? [state.last] : []));
+    setRunButton(state.running);
+    trainStatus.textContent = 'Training reset.';
+  } catch {
+    trainStatus.textContent = 'Could not reset.';
+  } finally {
+    btnReset.disabled = false;
+  }
+});
+btnRun?.addEventListener('click', async () => {
+  const running = btnRun.getAttribute('aria-pressed') !== 'true';
+  btnRun.disabled = true;
+  try {
+    const state = await request('/api/lab/run', { running });
+    setRunButton(!!state.running);
+    dataStatus.textContent = state.running ? 'Live data' : 'Lab paused';
+    trainStatus.textContent = state.running ? 'Training running.' : 'Training paused.';
+  } catch {
+    trainStatus.textContent = 'Could not start or pause.';
+  } finally {
+    btnRun.disabled = false;
+  }
+});
+btnApply?.addEventListener('click', async () => {
+  btnApply.disabled = true;
+  trainStatus.textContent = 'Applying to the live detector…';
+  try {
+    let applied;
+    try {
+      applied = await request('/api/lab/apply', {});
+    } catch {
+      applied = await request('/api/detector/config', {
+        weights: Object.fromEntries(weights.map((w) => [w.key.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()), Number(w.input.value)])),
+        sensitivity: Number(sensitivity.value),
+      });
+    }
+    trainStatus.textContent = 'Applied to the live detector.';
+    if (applied?.config?.sensitivity != null) showSensitivity(applied.config.sensitivity);
+  } catch {
+    trainStatus.textContent = 'Could not apply to the live detector.';
+  } finally {
+    btnApply.disabled = false;
+  }
+});
+const optMap = [
+  { id: 'speed', field: 'roundsPerSec', out: (v) => `${Number(v).toFixed(2)} r/s` },
+  { id: 'aggressiveness', field: 'aggressiveness', out: (v) => Number(v).toFixed(2) },
+  { id: 'bots', field: 'bots', out: (v) => String(Math.round(v)) },
+  { id: 'false-target', field: 'falseAlarmTarget', out: (v) => `${Number(v).toFixed(1)}%` },
+];
+function bindOpt({ id, field, out }) {
+  const el = byId(id); if (!el) return;
+  el.addEventListener('input', () => showOpt(id + '-value', out(el.value)));
+  el.addEventListener('change', async () => {
+    showOpt(id + '-value', out(el.value));
+    try {
+      await request('/api/lab/opts', { [field]: Number(el.value) });
+    } catch {
+      trainStatus.textContent = 'Could not save training options.';
+    }
+  });
+}
+optMap.forEach(bindOpt);
+function applyOpts(opts) {
+  if (!opts) return;
+  if (Number.isFinite(opts.roundsPerSec)) {
+    byId('speed').value = opts.roundsPerSec;
+    showOpt('speed-value', `${Number(opts.roundsPerSec).toFixed(2)} r/s`);
+  }
+  if (Number.isFinite(opts.aggressiveness)) {
+    byId('aggressiveness').value = opts.aggressiveness;
+    showOpt('aggressiveness-value', Number(opts.aggressiveness).toFixed(2));
+  }
+  if (Number.isFinite(opts.bots)) {
+    byId('bots').value = opts.bots;
+    showOpt('bots-value', String(opts.bots));
+  }
+  if (Number.isFinite(opts.falseAlarmTarget) && opts.falseAlarmTarget <= 10) {
+    byId('false-target').value = opts.falseAlarmTarget;
+    showOpt('false-target-value', `${Number(opts.falseAlarmTarget).toFixed(1)}%`);
+  }
+}
+
+const _discoverLab = discoverLab;
+discoverLab = async function () {
+  await _discoverLab();
+  if (mode !== 'live') return;
+  try {
+    const state = await request('/api/lab/state');
+    setRunButton(!!state.running);
+    applyOpts(state.opts);
+  } catch {}
+};
 
 void readConfig();
 void discoverLab();

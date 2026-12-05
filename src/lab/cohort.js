@@ -34,7 +34,7 @@ function simulate(rng, { ramp = 1, spread, mistakes, cashoutMs, otherBank }) {
   };
 }
 
-export function createCohort(rng, attackers, features) {
+export function createCohort(rng, attackers, features, opts = {}) {
   const humans = Array.from({ length: humanCount }, (_, index) => simulate(rng.child('human-' + index), {
     mistakes: rng.int(10, 18) / 100,
     spread: rng.int(48, 85) / 100,
@@ -43,12 +43,19 @@ export function createCohort(rng, attackers, features) {
   const rates = humans.map(({ decisions }) => decisions.filter(Boolean).length / decisions.length)
     .sort((a, b) => a - b);
   const typical = (rates[19] + rates[20]) / 2;
+  const scale = 0.5 + (Number.isFinite(opts.aggressiveness) ? opts.aggressiveness : 0.5);
+  const n = Math.max(1, Math.min(40, Math.trunc(opts.bots ?? attackers.length)));
+  const pool = n === attackers.length ? attackers
+    : Array.from({ length: n }, (_, i) => attackers[i % attackers.length]);
 
   return {
     humans: humans.map((human) => features(human, typical)),
-    attackers: attackers.map((attacker) => ({
+    attackers: pool.map((attacker, index) => ({
       type: attacker.type,
-      features: features(simulate(rng.child(attacker.type), attacker), typical),
+      features: features(simulate(
+        rng.child(n === attackers.length ? attacker.type : attacker.type + '-' + index),
+        scale === 1 ? attacker : { ...attacker, ramp: attacker.ramp * scale },
+      ), typical),
     })),
   };
 }

@@ -15,6 +15,7 @@
       <span id="data-status" role="status">Connecting…</span>
       <h1>The Lab</h1>
       <p>House Edge red-teams itself, every second.</p>
+      <div id="round-ticker" class="ticker">Round —</div>
     </header>
 
     <dl class="metrics" aria-label="Latest round results">
@@ -48,24 +49,40 @@
       </section>
     </div>
 
-    <div class="settings">
+    <div class="settings training">
       <section class="panel" aria-labelledby="weights-title">
         <h2 id="weights-title">Signal weights</h2>
+        <p class="hint">Drag to override the next training rounds.</p>
         <dl id="weights"></dl>
       </section>
 
       <section class="panel controls" aria-labelledby="controls-title">
-        <h2 id="controls-title">Live detector controls</h2>
-        <div class="control-row">
-          <label for="sensitivity">Sensitivity</label>
-          <output id="sensitivity-value" for="sensitivity">—</output>
+        <h2 id="controls-title">Training controls</h2>
+        <div class="btn-row">
+          <button type="button" id="btn-reset" class="btn">Reset</button>
+          <button type="button" id="btn-run" class="btn primary" aria-pressed="true">Pause</button>
+          <button type="button" id="btn-apply" class="btn accent">Apply to live detector</button>
         </div>
-        <input id="sensitivity" type="range" min="0" max="1" step="0.01" value="0.5"
-          aria-describedby="sensitivity-status" disabled>
+        <p class="control-status" id="train-status" role="status"></p>
+
+        <div class="control-row"><label for="speed">Speed</label><output id="speed-value" for="speed">0.7 r/s</output></div>
+        <input id="speed" type="range" min="0.25" max="4" step="0.05" value="0.67">
+
+        <div class="control-row"><label for="aggressiveness">Attacker aggressiveness</label><output id="aggressiveness-value" for="aggressiveness">0.50</output></div>
+        <input id="aggressiveness" type="range" min="0" max="1" step="0.01" value="0.5">
+
+        <div class="control-row"><label for="bots">Bots in the sim</label><output id="bots-value" for="bots">5</output></div>
+        <input id="bots" type="range" min="1" max="20" step="1" value="5">
+
+        <div class="control-row"><label for="false-target">False-alarm tolerance</label><output id="false-target-value" for="false-target">2%</output></div>
+        <input id="false-target" type="range" min="0" max="10" step="0.1" value="2">
+
+        <div class="control-row"><label for="sensitivity">Sensitivity</label><output id="sensitivity-value" for="sensitivity">0.50</output></div>
+        <input id="sensitivity" type="range" min="0" max="1" step="0.01" value="0.5" aria-describedby="sensitivity-status">
         <p class="control-status" id="sensitivity-status" role="status"></p>
         <label class="control-row toggle" for="autotune">
           <span>Auto-tune live detector</span>
-          <input id="autotune" type="checkbox" role="switch" aria-describedby="autotune-status" disabled>
+          <input id="autotune" type="checkbox" role="switch" aria-describedby="autotune-status">
         </label>
         <p class="control-status" id="autotune-status" role="status"></p>
       </section>
