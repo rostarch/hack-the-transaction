@@ -224,6 +224,8 @@ export function createServer(options = {}) {
           return json(response, casino.truth());
         case 'GET /admin/obp':
           return json(response, adapter.status().obp);
+        case 'GET /admin/obp/proof':
+          return json(response, await adapter.obpProof?.() ?? { backend: 'n/a' });
         case 'GET /admin/payments':
           return json(response, adapter.status());
         default:
