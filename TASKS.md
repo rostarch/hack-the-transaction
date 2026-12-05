@@ -1,10 +1,7 @@
-# TASKS board — House Edge MVP (round r1). Orchestrator owns this file.
-
-Base for all r1 tickets: branch `house-edge`, commit listed in each ticket prompt (`BASE_SHA`). Contract: `interfaces/CONTRACT.md`.
+# TASKS board — House Edge v2 live casino (orchestrator owns). Contract: interfaces/CONTRACT.md
 
 | id | title | owner | status | branch | files owned | test command | acceptance |
 |----|-------|-------|--------|--------|-------------|--------------|------------|
-| ORCH | contract, payment adapters, glue, verify | orchestrator | done | house-edge | interfaces/**, src/payments/**, src/env.js, package.json, scripts/**, test/payments.test.js, TASKS.md, README.md, .env.example | npm test | adapters never throw; stripe off → skipped; live key refused |
-| T1 | engine + rules + detector + attackers + server | codex | in-progress | agent/codex-T1 | src/engine/**, src/server.js, test/engine.test.js, test/server.test.js, docs/agent-summaries/T1.md | npm test (engine); server tests run by orchestrator | see T1 prompt §Acceptance (demo story r1/r2/r3, boundary table) |
-| T2 | rough UI | claude | in-progress | agent/claude-T2 | public/index.html, public/app.js, public/style.css, docs/agent-summaries/T2.md | open index.html against fixtures (`?fixture=1`) | all data-qa hooks present; renders round.json; buttons call contract routes |
-| R1 | review money path (stripe.js, obp.js, cashout/affordability rules) | codex | todo | – | read-only | npm test | first line APPROVE/CHANGES-REQUESTED; severity tags |
+| ORCH | contract v2, payments (Stripe customers/PI/holds/Radar list, OBP sandbox tx), glue | orchestrator | in-progress | house-edge | interfaces/**, src/payments/**, package.json, scripts/**, README.md, .env.example, TASKS.md | npm test | adapters never throw; real sandbox default |
+| C1 | casino engine + crowd + server + SSE + plain table view | codex | todo | agent/codex-C1 | src/casino/**, src/server.js, public/table.html, test/casino.test.js, test/server.test.js, docs/agent-summaries/C1.md | npm test | rules per contract; deterministic seed; SSE events per schema |
+| C2 | marco_92 bot (separate process, HTTP+SSE only) | codex | todo | agent/codex-C2 | bots/**, test/marco.test.js, docs/agent-summaries/C2.md | npm test | Hi-Lo TC, ramp 1-12u, basic+I18, jitter timing, cashout to other bank |
