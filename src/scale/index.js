@@ -33,7 +33,7 @@ const batchSize = types.length * 3;
 const assumptions = {
   volume: 'Illustrative mid-size casino with 36 material fraud attempts per month, equally split across five attack types.',
   sample: 'Each simulated hand represents one fraud attempt with four honest control sessions. High-value players make up about 3% of the controls.',
-  model: 'Monthly exposure projects mean unblocked loss per attempt. Attacker rows show sample losses. Policy comparisons share one seeded population with baseline adaptation, including slower card probes and split deposits.',
+  model: 'Monthly exposure projects mean unblocked loss per attempt. Attacker rows split that monthly figure by each attacker’s share of sample losses. Policy comparisons share one seeded population with baseline adaptation, including slower card probes and split deposits.',
   behaviour: 'Bot timing, strategy accuracy and bet-to-count correlation are synthetic session signals. Some bots exhibit regular player behaviour. Friction includes holds and blocks on honest sessions.',
   grade: 'A under €2,000, B under €10,000, C under €25,000, D under €75,000, E under €150,000, F otherwise.',
   roi: 'Monthly ROI equals exposure savings minus €2,000 in monthly control costs, divided by €2,000.',

@@ -68,13 +68,16 @@ export function mountScale(host, { onClose } = {}) {
   const clear = () => { cancelAnimationFrame(S.raf); S.timers.forEach(clearTimeout); S.timers = []; };
 
   function renderRows(data) {
-    const max = Math.max(1, ...data.byAttacker.map((a) => a.leakedEur));
+    // attacker rows are sample losses over the 300-attempt run; scale them so they sum to the monthly exposure headline
+    const sampleSum = data.byAttacker.reduce((t, a) => t + a.leakedEur, 0) || 1;
+    const month = (a) => a.leakedEur * (data.exposureEurMonth / sampleSum);
+    const max = Math.max(1, ...data.byAttacker.map(month));
     $('rows').innerHTML = data.byAttacker.map((a) => {
       const mask = caughtMask(a.attempts, a.caught);
       return `<div class="hs-row" data-type="${esc(a.type)}"><span class="hs-lab">${esc(a.label)}</span>
         <span class="hs-ticks">${mask.map((c) => `<i class="${c ? 'c' : 'l'}"></i>`).join('')}</span>
         <span class="hs-caught num"><b>${a.caught}</b>/${a.attempts} caught</span>
-        <span class="hs-leak"><span class="hs-bar"><i style="--w:${(a.leakedEur / max) * 100}%"></i></span><span class="num">${eurShort(a.leakedEur)}</span></span></div>`;
+        <span class="hs-leak"><span class="hs-bar"><i style="--w:${(month(a) / max) * 100}%"></i></span><span class="num">${eurShort(month(a))}</span></span></div>`;
     }).join('');
   }
 
@@ -172,7 +175,7 @@ export function mountScale(host, { onClose } = {}) {
         <div><span class="cap">After fixes</span><b class="fig hs-gr" data-g="${esc(a.grade)}">${esc(a.grade)}</b><span class="num">${eurShort(a.exposureEurMonth)} / month</span></div>
         <div class="hs-roi"><span class="cap">Return on the rules</span><b class="fig num">${Math.round(res.roiPct).toLocaleString('en-US')}<em>%</em></b>
           <span class="num">${eurShort(b.exposureEurMonth - a.exposureEurMonth)} saved for ${eur(res.monthlyCostEur)} / month to run</span></div></div>
-      ${best ? `<p class="hs-honest">Rules alone don’t reach a pass. Pair them with threshold <b class="num">${best.threshold.toFixed(2)}</b> and exposure falls to
+      ${best ? `<p class="hs-honest">Rules alone get you to grade ${esc(a.grade)}. Pair them with threshold <b class="num">${best.threshold.toFixed(2)}</b> and exposure falls to
         <b class="num">${eurShort(best.exposureEurMonth)}</b> (grade ${gradeOf(best.exposureEurMonth)}) for ${pct(best.frictionPct)} honest friction.
         <button class="hs-link" type="button" data-th="${best.threshold}">Show me ↑</button></p>` : ''}`;
     setCurve(a.curve, b.rules?.anomalyThreshold ?? 1);
@@ -209,6 +212,12 @@ export function mountScale(host, { onClose } = {}) {
   load();
 
   return {
+    // presenter step scale_fixed: apply all fixes and bring the before→after comparison into view
+    async applyFixes() {
+      for (let n = 0; n < 40 && (!S.run || $('apply').disabled) && !S.after; n++) await new Promise((r) => setTimeout(r, 150));
+      if (!S.after) await apply();
+      $('ba').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
     update(data) { if (data && data.byAttacker) { S.run = data; S.after = null; play(data); } else load(); },
     destroy() { clear(); document.removeEventListener('keydown', onKey); host.classList.remove('hv', 'hs', 'is-done', 'is-applied'); host.innerHTML = ''; },
   };

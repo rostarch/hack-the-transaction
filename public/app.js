@@ -165,6 +165,7 @@ const Story = (() => {
   async function apply(broadcast) {
     const st = STEPS[i], p = who();
     if (st.act !== 'table' && st.act !== 'journey') await setAct(st.act); else await setAct(st.act, p);
+    if (st.step === 'scale_fixed') ACT.view?.applyFixes?.();
     if (broadcast) { quietUntil = Date.now() + 1500; post('/api/presenter', { act: st.act, playerId: st.act === 'floor' && st.step === 'floor_calm' ? null : p, step: st.step, index: i, sub }); }
     paint();
   }
