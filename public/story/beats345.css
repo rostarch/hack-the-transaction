@@ -97,3 +97,8 @@
 .cl-stage>*{opacity:0;transform:translateY(24px);transition:opacity 1s,transform 1.2s cubic-bezier(.2,.7,.2,1)}
 .b345-close.on .cl-stage>*{opacity:1;transform:none} .b345-close.on .cl-tag{transition-delay:.35s} .b345-close.on .cl-biz{transition-delay:.8s}
 .b345-close.on .cl-lamp{opacity:1}
+/* pre-hold: no amount yet, the watching line is the idea on screen */
+.b345-catch:not(.is-held) .c-amount{display:none}
+.b345-catch:not(.is-held) .c-watch{font:italic 400 40px/1.2 var(--x-serif);color:var(--x-cream);padding:22px 40px}
+.b345-catch:not(.is-held) .s-amt,.b345-catch:not(.is-held) .s-pill{opacity:.35}
+.f-seat .f-cards{transform:scale(.92)}

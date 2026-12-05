@@ -95,7 +95,7 @@ function beat3(bus, section) {
 
   function render() {
     const held = !!(hold || pay);
-    stage.classList.toggle('is-held', held);
+    stage.classList.toggle('is-held', held); section.classList.toggle('is-held', held);
     const amt = hold?.amountEur ?? pay?.amountEur;
     const reason = hold?.reason || (pay?.detail && !/^requires_capture|held$/.test(pay.detail) ? pay.detail : '') || 'plays like a card counter';
     if (held) {
@@ -124,7 +124,7 @@ function beat3(bus, section) {
   }
   bus.on('hold', (ev) => { if (!isMarco(ev.data)) return; hold = ev.data; if (ev.data.payment) pay = ev.data.payment; render(); stamp(); load(); });
   bus.on('payment', (ev) => { const p = ev.data; if (isMarco(p) && p.kind === 'cashout' && /held|requires_capture/.test(p.status)) { pay = p; render(); } });
-  bus.on('suspicion', (ev) => { if (!isMarco(ev.data) || hold || pay) return; $('.c-watch-t').textContent = `Watching marco_92… suspicion ${ev.data.score}/100 (${ev.data.level}).`; });
+  bus.on('suspicion', (ev) => { if (!isMarco(ev.data) || hold || pay) return; $('.c-watch-t').textContent = `Watching marco_92… suspicion ${ev.data.score} / 100`; });
   // Re-slam the stamp each time the step comes into view.
   function stamp() { const s = $('.c-stamp'); s.classList.remove('slam'); void s.offsetWidth; s.classList.add('slam'); }
   stepper(bus, section.id, stage, 3, (s) => { if (s === 0 && (hold || pay)) stamp(); });
@@ -136,9 +136,9 @@ function miniTable(t, held) {
   const n = Math.max(7, seats.length);
   const dealer = (t.dealer?.cards || []).map((c) => card(c)).join('');
   const dots = seats.map((s) => {
-    const a = Math.PI * (0.12 + 0.76 * (s.seat / (n - 1 || 1))); // fan along the lower rim
-    const x = 50 - 42 * Math.cos(a), y = 34 + 50 * Math.sin(a);
-    const cards = (s.hands?.[0]?.cards || []).slice(0, 4).map((c) => card(c)).join('');
+    const a = Math.PI * (0.06 + 0.88 * (s.seat / (n - 1 || 1))); // fan along the lower rim
+    const x = 50 - 44 * Math.cos(a), y = 30 + 54 * Math.sin(a);
+    const cards = (s.hands?.[0]?.cards || []).slice(0, 2).map((c) => card(c)).join('');
     const flag = held.has(s.playerId) ? ' held' : '';
     return `<div class="f-seat${flag}" style="left:${x}%;top:${y}%"><div class="f-cards">${cards}</div><span class="f-dot" style="background:${esc(s.avatar || '#c9a96e')}"></span></div>`;
   }).join('');
