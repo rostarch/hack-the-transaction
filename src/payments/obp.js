@@ -57,9 +57,9 @@ async function ensureLiveAccount(e, accountId, balanceEur, monthlyIncomeEur) {
   accountId = `${accountId}-${Math.round(balanceEur)}-${Math.round(monthlyIncomeEur)}`.replace(/[^A-Za-z0-9-]/g, '');
   const put = (id, label) => obpReq(e, 'PUT', `/obp/v5.0.0/banks/${LIVE_BANK}/accounts/${id}`, {
     user_id: userId, label, product_code: 'HE', balance: { currency: 'EUR', amount: '0' }, branch_id: 'MAIN',
-    account_routings: [{ scheme: 'OBP', address: id }] }).catch((err) => { if (err.status !== 400 && err.status !== 409) throw err; });
+    account_routings: [{ scheme: 'OBP', address: id }] }).then(() => 'created').catch((err) => { if (err.status !== 400 && err.status !== 409) throw err; return 'exists'; });
   if (!liveReady.has(FUNDING)) { await put(FUNDING, 'Employer / funding'); liveReady.set(FUNDING, true); }
-  await put(accountId, `player ${accountId}`);
+  if ((await put(accountId, `player ${accountId}`)) === 'exists') { liveReady.set(ck, accountId); return; } // already seeded: never re-post history
   const tx = (amount, description, daysAgo) => {
     const d = new Date(Date.now() - daysAgo * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
     return obpReq(e, 'POST', `/obp/v4.0.0/banks/${LIVE_BANK}/management/historical/transactions`, {
