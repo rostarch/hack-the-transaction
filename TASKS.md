@@ -17,4 +17,15 @@
 | C6 | e2e demo check script | codex | in-progress | agent/codex-C6 | scripts/e2e-demo-check.js | run it | all PASS |
 | C7 | presenter step API | codex | in-progress | agent/codex-C7 | src/presenter/**, server routes | npm test | v2.3 |
 | C8 | README + DEMO-SCRIPT drafts | codex | in-progress | agent/codex-C8 | README.md, docs/DEMO-SCRIPT.md | read | |
+| C9 | warm/lighter palette (colour values only) | codex | done | agent/codex-C9 | public/tokens.css, public/style.css | read | |
 | C3F3 | cozy-tech warm pass + manual presenter (Opus) | claude | in-progress | agent/claude-C3F3 | public/* floor files + tokens | screenshot | |
+
+## C9 brief
+Edit ONLY colour values in public/tokens.css and public/style.css (no structure, no selectors added/removed beyond colour props, no JS).
+- background warm mid charcoal #2A2724 (body) / #312D29 (stage plate); panels one step lighter #38332E
+- text warm off-white #F2EBE1; secondary greys warmed to match, keep readable contrast (>=4.5:1 for body text)
+- felt brighter/warmer ~#3F6B55 (rim/edge tones adjusted accordingly)
+- stronger warm lamp glow over tables (radial gradient alpha up, warmer hue ~#FFD9A0)
+- other-games silhouettes (slots, roulette, poker, bar) more visible: raise stroke/fill opacity ~1.5-2x
+- amber stays the one accent; red only at hold.
+Acceptance: npm test green; only those two files changed; write docs/agent-summaries/C9.md (5 lines).
