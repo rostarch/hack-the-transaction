@@ -13,3 +13,4 @@
 | C3F1 | floor plan + layout (Opus, small run) | claude | in-progress | agent/claude-C3F1 | public/index.html, public/app.js, public/style.css, public/floor-plan.js | screenshot | plan floor |
 | C3F2 | floor life + money lines + one-page integration (Opus) | claude | in-progress | agent/claude-C3F2 | public/index.html, app.js, style.css, floor-plan.js, ambient.js | screenshot | |
 | C4C | scale view (Opus) | claude | in-progress | agent/claude-C4C | public/views/scale.* | screenshot | |
+| C5 | scale numbers/story fix | codex | in-progress | agent/codex-C5 | src/scale/**, test/scale.test.js | npm test | D/E → A/B, idempotent apply |
