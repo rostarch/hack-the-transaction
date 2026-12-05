@@ -180,6 +180,83 @@ test('suspicion API and player snapshot share reports and reset clears old evide
   }
 });
 
+test('detector config patches rescore live, broadcast over SSE and drive a read-only sweep', async () => {
+  const server = createServer();
+  const handle = server.listeners('request')[0];
+  const events = [];
+  const stream = Object.assign(new EventEmitter(), {
+    writeHead(status) { assert.equal(status, 200); },
+    write(frame) { events.push(JSON.parse(frame.slice('data: '.length))); },
+    end() {},
+  });
+  async function request(url, input, expectedStatus = 200) {
+    const incoming = Object.assign(Readable.from(input === undefined ? [] : [JSON.stringify(input)]), {
+      method: input === undefined ? 'GET' : 'POST', url,
+    });
+    let response;
+    await handle(incoming, {
+      writeHead(status) { assert.equal(status, expectedStatus); },
+      end(payload) { response = JSON.parse(payload); },
+    });
+    return response;
+  }
+
+  try {
+    await handle({ method: 'GET', url: '/api/stream' }, stream);
+    const { playerId, balance } = await request('/api/session', {
+      name: 'API test', depositEur: 2500, payout: 'other_bank',
+    });
+    const url = '/api/detector/config';
+    const defaults = await request(url);
+    assert.equal(defaults.sensitivity, 0.5);
+    events.length = 0;
+    for (const patch of [
+      null, { sensitivity: 1.1 }, { sensitivity: '0.5' }, { weights: [] },
+      { weights: { timing: -1 } }, { weights: { unknown: 0.5 } },
+      { thresholds: { review: 85 } }, { thresholds: { hold: 101 } }, { surprise: true },
+    ]) {
+      assert.equal((await request(url, patch, 400)).error, 'bad_request');
+    }
+    assert.deepEqual(await request(url), defaults);
+    assert.deepEqual(events, []);
+
+    const config = await request(url, {
+      sensitivity: 1, weights: { payout_bank: 0.4 }, thresholds: { watch: 10, review: 20, hold: 40 },
+    });
+    assert.deepEqual(await request(url), config);
+    assert.deepEqual(config.weights, { ...defaults.weights, payout_bank: 0.4 });
+    const update = events.find(({ type }) => type === 'detector_config');
+    assert.equal(update.tableId, null);
+    assert.deepEqual(update.data.config, config);
+    assert.deepEqual(update.data.players.find((player) => player.playerId === playerId),
+      { playerId, name: 'API test', score: 56, level: 'hold' });
+    assert.deepEqual(events.filter(({ data }) => data.playerId === playerId).map(({ type }) => type),
+      ['suspicion', 'alert']);
+
+    const before = await request('/api/suspicion');
+    assert.deepEqual(before.holds, []);
+    assert.equal((await request('/api/state')).players.find((player) => player.playerId === playerId).balance, balance);
+    const eventCount = events.length;
+    const { points, current } = await request('/api/detector/sweep');
+    assert.deepEqual(points.map(({ sensitivity }) => sensitivity),
+      [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+    assert.deepEqual(current, points.at(-1));
+    assert.equal(points[0].exposureEur, balance);
+    assert.equal(current.botsCaught, 1);
+    assert.equal(current.exposureEur, 0);
+    for (const [index, point] of points.slice(1).entries()) {
+      assert.ok(point.botsCaught >= points[index].botsCaught);
+      assert.ok(point.humansFlagged >= points[index].humansFlagged);
+      assert.ok(point.falsePositivePct >= points[index].falsePositivePct);
+      assert.ok(point.exposureEur <= points[index].exposureEur);
+    }
+    assert.deepEqual(await request('/api/suspicion'), before);
+    assert.equal(events.length, eventCount);
+  } finally {
+    server.close();
+  }
+});
+
 
 // Drive the real table and crowd loops with virtual game time. Let pending
 // action, funding and rotation microtasks finish between scheduled wakes.
@@ -280,6 +357,12 @@ for (const seed of [7, 42, 1337]) {
       assert.equal(reportBeforeCashout?.level, 'hold', JSON.stringify(reportBeforeCashout));
       assert.equal((await cashout).payment.status, 'held');
       assert.ok(worstCrowdReport && ['calm', 'watch'].includes(worstCrowdReport.level), JSON.stringify(worstCrowdReport));
+      detector.updateConfig({ sensitivity: 1 });
+      assert.ok(Object.values(detector.snapshot().players).some((report) =>
+        report.playerId !== playerId && ['review', 'hold'].includes(report.level)));
+      detector.updateConfig({ sensitivity: 0 });
+      assert.equal(detector.holdPolicy({ playerId }), undefined);
+      assert.notEqual(detector.snapshot().players[playerId].level, 'hold');
     } finally {
       casino.close();
     }

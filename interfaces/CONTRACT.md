@@ -157,3 +157,29 @@ Defender hill-climbs/mutates signal weights + sensitivity, keeps a change only i
 - `GET /api/lab/history?limit=200` → `{rounds:[<lab_round data>]}` (oldest first, ring buffer 500)
 - `POST /api/lab/reset` `{seed?}` → `{ok, seed}`; restarts at round 0, emits `lab_round` for round 0.
 - `POST /api/lab/autotune` `{on:boolean}` → `{ok, autoTune}`. When on, the live detector config (v2.4 `/api/detector/config`) is set to the lab's best weights + sensitivity after each improving round (emits `detector_config`).
+## v2.4 — Live detector configuration and sensitivity sweep
+
+| Route | Request body | Response |
+|---|---|---|
+| `GET /api/detector/config` | – | DetectorConfig |
+| `POST /api/detector/config` | Partial DetectorConfig, including partial nested objects | Updated DetectorConfig, or 400 `bad_request` for invalid fields or values |
+| `GET /api/detector/sweep` | – | `{points:[Point], current:Point}` |
+
+DetectorConfig defaults to `{weights:{bet_count:0.55, accuracy:0.62, timing:0.76, fast_cashout:0.2, payout_bank:0.35}, thresholds:{watch:40, review:70, hold:85}, sensitivity:0.5}`.
+Weights and sensitivity are finite numbers in [0,1]. Thresholds are finite numbers satisfying
+`0 < watch < review < hold <= 100`. The score is rounded from `raw * 4 ** (2 * sensitivity - 1)`
+and capped at 100, or 69 before 15 hands. Here `raw` is the calibrated combined score before rounding or capping,
+with each signal's contribution given by its strength times its evidence weight times its configured weight.
+The highest threshold met determines the level. Config is in memory and survives room resets.
+
+A successful POST re-scores every known player since the room reset from retained evidence, including departed players.
+It emits the usual `suspicion` updates when the score or level changes and `alert` on upward level crossings.
+It also emits `detector_config` on the casino SSE stream with `tableId:null` and
+`data:{config, players:[{playerId, name, score, level}]}`. Re-scoring does not create holds or payments.
+
+The sweep evaluates the current active roster at sensitivities 0.1 through 1.0 in steps of 0.1 and at the configured
+sensitivity (`current`), using the configured weights and thresholds. It uses retained evidence without updating reports
+or emitting events. A Point is `{sensitivity, botsCaught, humansFlagged, falsePositivePct, exposureEur}`.
+Using the same kinds as `/admin/truth`, caught bots are API players at hold, flagged humans are sim players at
+review or hold, and falsePositivePct is the percentage of sim players flagged (0 with no sim players).
+Exposure is the sum in euros of active API player balances whose projected level is below hold.
