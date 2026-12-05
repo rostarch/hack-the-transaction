@@ -1,5 +1,6 @@
-import { adapt, DEFAULT_RULES, initialAttackerParams, runRound } from '../engine/index.js';
-import { toCents, toEur } from '../engine/population.js';
+import { adapt, DEFAULT_RULES, initialAttackerParams } from '../engine/index.js';
+import { population, random, toCents, toEur } from '../engine/population.js';
+import { evaluate, prepare } from '../engine/rules.js';
 
 const labels = {
   bonus_abuser: 'Bonus abuse',
@@ -8,41 +9,67 @@ const labels = {
   chip_dumper: 'Chip dumping',
   launderer: 'Money laundering',
 };
-const ruleTitles = {
-  maxAccountsPerCard: 'Limit accounts per card',
-  graphCheck: 'Enable transaction graph checks',
-  maxBetsPerMinute: 'Lower the betting velocity limit',
-  cashoutHoldOverEur: 'Adjust new-account cash-out holds',
-  affordabilityCheckOverEur: 'Check affordability on smaller deposits',
-};
-const monthlyAttempts = 300;
+const fixes = [
+  { id: 'card-sharing', title: 'Limit accounts per card', rulePatch: { maxAccountsPerCard: 2 },
+    detail: 'Stop repeated bonus claims across accounts that share a card.' },
+  { id: 'graph', title: 'Enable transaction graph checks', rulePatch: { graphCheck: true },
+    detail: 'Check concentrated chip transfers and lightly wagered cash-outs to a different bank.' },
+  { id: 'cashout-holds', title: 'Adjust new-account cash-out holds', rulePatch: { cashoutHoldOverEur: 5800 },
+    detail: 'Raise the hold threshold for new accounts to release routine high-value cash-outs.' },
+  { id: 'affordability', title: 'Check affordability on smaller deposits', rulePatch: { affordabilityCheckOverEur: 2000 },
+    detail: 'Check deposits above €2,000 against the sandbox bank profile, including split deposits.' },
+  { id: 'behavioural-bot', title: 'Behavioural bot detection (timing, strategy accuracy, bet-vs-count)',
+    rulePatch: { behaviouralBotCheck: true },
+    detail: 'Require two signals: unusually regular decisions, near-perfect strategy, or bets that closely track the count.' },
+  { id: 'card-testing', title: 'Card-testing velocity limit', rulePatch: { cardTestingVelocityLimit: 5 },
+    detail: 'Flag more than five deposit attempts in the session when at least one third are declined.' },
+];
+const monthlyAttempts = 36;
 const monthlyCostEur = 2000;
 const gradeLimits = [2_000, 10_000, 25_000, 75_000, 150_000];
 const thresholds = Array.from({ length: 10 }, (_, i) => (i + 1) / 10);
 const types = Object.keys(labels);
 const batchSize = types.length * 3;
 const assumptions = {
-  volume: 'Mid-size casino with 300 suspicious attempts per month (10 per day) and the simulated attacker mix.',
-  sample: 'Each simulated hand is one arena fraud attempt, with four honest control sessions per attempt.',
-  model: 'Exposure scales mean unblocked loss per attempt to monthly volume. Friction counts blocked honest sessions. Rule comparisons replay the same population, including simulated adaptation.',
+  volume: 'Illustrative mid-size casino with 36 material fraud attempts per month, equally split across five attack types.',
+  sample: 'Each simulated hand represents one fraud attempt with four honest control sessions. High-value players make up about 3% of the controls.',
+  model: 'Monthly exposure projects mean unblocked loss per attempt. Attacker rows show sample losses. Policy comparisons share one seeded population with baseline adaptation, including slower card probes and split deposits.',
+  behaviour: 'Bot timing, strategy accuracy and bet-to-count correlation are synthetic session signals. Some bots exhibit regular player behaviour. Friction includes holds and blocks on honest sessions.',
   grade: 'A under €2,000, B under €10,000, C under €25,000, D under €75,000, E under €150,000, F otherwise.',
+  roi: 'Monthly ROI equals exposure savings minus €2,000 in monthly control costs, divided by €2,000.',
 };
 
-function sandboxBank() {
-  const profiles = new Map();
-  return {
-    createAccount(account) { profiles.set(account.accountId, { ...account, backend: 'local' }); },
-    getAffordability(accountId) { return profiles.get(accountId); },
-  };
+function failsBehaviourCheck(actor, rand) {
+  // Seed the session observations separately so enabling a rule never changes the sample.
+  const distinctive = rand() < (actor.kind === 'bot' ? 0.88 : 0.002);
+  const timingSpread = distinctive ? rand() * 0.16 : 0.15 + rand() * 0.75;
+  const strategyAccuracy = distinctive ? 0.96 + rand() * 0.04 : 0.78 + rand() * 0.2;
+  const betCountCorrelation = distinctive ? 0.55 + rand() * 0.45 : rand() * 0.7;
+  return Number(timingSpread < 0.12) + Number(strategyAccuracy >= 0.97) + Number(betCountCorrelation >= 0.65) >= 2;
 }
 
-function sample(actors, count, offset) {
+async function score(actors, rules) {
+  const profiles = new Map(actors.flatMap(({ accounts }) => accounts.map((account) => [account.accountId, account])));
+  return Promise.all(actors.map(async (actor) => {
+    const flaggedBy = await evaluate(actor, rules, (id) => profiles.get(id));
+    if (rules.behaviouralBotCheck && actor.behaviouralMatch) flaggedBy.push('behaviour');
+    if (actor.depositCount > (rules.cardTestingVelocityLimit ?? Infinity) && actor.declinedRatio >= 1 / 3) {
+      flaggedBy.push('card_testing');
+    }
+    return { ...actor, flaggedBy, blocked: flaggedBy.length > 0 };
+  }));
+}
+
+function sample(actors, count, generation, offset) {
   const fraud = types.map((type) => actors.filter((actor) => actor.kind === type));
   const attempts = Array.from({ length: count }, (_, i) => fraud[(i + offset) % types.length][Math.floor(i / types.length)]);
   const honest = actors.filter((actor) => actor.kind === 'honest');
   const whales = actors.filter((actor) => actor.kind === 'whale');
-  const whaleCount = Math.round(count * 4 * whales.length / (honest.length + whales.length));
-  return [...attempts, ...honest.slice(0, count * 4 - whaleCount), ...whales.slice(0, whaleCount)];
+  const whaleCount = Math.round(count * 4 * 0.03);
+  const whaleControls = Array.from({ length: whaleCount }, (_, i) => whales[(generation * 2 + i) % whales.length]);
+  const regularControls = Array.from({ length: count * 4 - whaleCount }, (_, i) =>
+    honest[(generation * 7 + i) % honest.length]);
+  return [...attempts, ...regularControls, ...whaleControls];
 }
 
 function metrics(actors, threshold) {
@@ -67,7 +94,7 @@ function metrics(actors, threshold) {
       caught++;
       group.caught++;
     } else {
-      const loss = toCents(actor.lossEur);
+      const loss = actor.loss;
       leakedCents += loss;
       group.leakedCents += loss;
     }
@@ -80,24 +107,32 @@ function metrics(actors, threshold) {
   };
 }
 
-async function simulate(rules, { hands, seed }, replay) {
-  const actors = [];
-  const cohorts = [];
+async function buildCohort({ hands, seed }) {
+  const cohort = [];
   let attackerParams = initialAttackerParams();
-  let proposals;
   for (let offset = 0, generation = 0; offset < hands; offset += batchSize, generation++) {
-    attackerParams = replay?.[generation] ?? attackerParams;
-    cohorts.push(attackerParams);
-    const { result } = await runRound({ round: seed, generation, rules, attackerParams, obp: sandboxBank() });
-    actors.push(...sample(result.actors, Math.min(batchSize, hands - offset), (seed >>> 0) % types.length));
-    proposals ??= result.suggestions;
-    if (!replay) attackerParams = adapt(attackerParams, result, rules).attackerParams;
+    const laundering = attackerParams.launderer;
+    // Some cohorts split deposits without increasing their wagering enough to hide the flow.
+    const params = laundering.wagerMultiple !== null && generation % 3 !== 0
+      ? { ...attackerParams, launderer: { ...laundering, wagerMultiple: 1.25 } }
+      : attackerParams;
+    const actors = population(seed, generation, params);
+    prepare(actors);
+    const rand = random((Math.imul(seed, 8191) ^ Math.imul(generation + 1, 65537)) >>> 0);
+    for (const actor of actors) actor.behaviouralMatch = failsBehaviourCheck(actor, rand);
+    cohort.push(...sample(actors, Math.min(batchSize, hands - offset), generation, (seed >>> 0) % types.length));
+    const baseline = await score(actors, DEFAULT_RULES);
+    attackerParams = adapt(attackerParams, { actors: baseline, generation }, DEFAULT_RULES).attackerParams;
+    // In the scale scenario, slower probes still leave a rolling session footprint.
+    if (attackerParams.card_tester.depositCount === 3) {
+      attackerParams.card_tester = { depositCount: 7, declinedRatio: 3 / 7 };
+    }
   }
-  return { actors, cohorts, proposals };
+  return cohort;
 }
 
-async function evaluateRun(rules, input, replay) {
-  const { actors, cohorts, proposals } = await simulate(rules, input, replay);
+async function evaluateRun(rules, cohort) {
+  const actors = await score(cohort, rules);
   const summary = metrics(actors);
   const gradeIndex = gradeLimits.findIndex((limit) => summary.exposureEurMonth < limit);
   const curve = thresholds.map((threshold) => {
@@ -105,18 +140,17 @@ async function evaluateRun(rules, input, replay) {
     return { threshold, fraudBlockedPct, frictionPct, exposureEurMonth };
   });
   const suggestions = [];
-  for (const { id, ruleKey, to, reason } of proposals) {
-    const rulePatch = { [ruleKey]: to };
-    const trial = await simulate({ ...rules, ...rulePatch }, input, cohorts);
-    const projected = metrics(trial.actors);
+  for (const fix of fixes) {
+    const trialRules = { ...rules, ...fix.rulePatch };
+    const projected = metrics(await score(cohort, trialRules));
     const savings = toCents(summary.exposureEurMonth) - toCents(projected.exposureEurMonth);
-    if (savings < 0 || projected.frictionPct > summary.frictionPct ||
-      (savings === 0 && projected.frictionPct === summary.frictionPct)) continue;
-    suggestions.push({ id, title: ruleTitles[ruleKey], detail: reason, rulePatch, savesEurMonth: toEur(savings) });
+    if (savings < 0 || (savings === 0 && projected.frictionPct >= summary.frictionPct)) continue;
+    if (projected.frictionPct >= 3 && projected.frictionPct > summary.frictionPct) continue;
+    suggestions.push({ ...fix, savesEurMonth: toEur(savings) });
   }
   suggestions.sort((a, b) => b.savesEurMonth - a.savesEurMonth);
-  return { cohorts, report: { rules, ...summary, grade: 'ABCDEF'[gradeIndex === -1 ? 5 : gradeIndex],
-    curve, suggestions, assumptions } };
+  return { rules, ...summary, grade: 'ABCDEF'[gradeIndex === -1 ? 5 : gradeIndex],
+    curve, suggestions, assumptions };
 }
 
 export function createScale() {
@@ -128,22 +162,22 @@ export function createScale() {
     return pending;
   }
   async function run({ hands = 300, seed = 7, rules = {} } = {}) {
-    const input = { hands, seed };
-    const result = await evaluateRun({ ...DEFAULT_RULES, ...rules }, input);
-    latest = { ...result, input };
-    return result.report;
+    const cohort = await buildCohort({ hands, seed });
+    const baseline = await evaluateRun({ ...DEFAULT_RULES }, cohort);
+    const starting = Object.keys(rules).length ? await evaluateRun({ ...DEFAULT_RULES, ...rules }, cohort) : baseline;
+    latest = { baseline, starting, cohort, report: starting };
+    return starting;
   }
   return {
     run: (input) => serialize(() => run(input)),
     apply: (suggestionId) => serialize(async () => {
       if (!latest) return null;
-      const { report: before, input, cohorts } = latest;
-      const chosen = suggestionId === 'all' ? before.suggestions : before.suggestions.filter(({ id }) => id === suggestionId);
+      const { baseline: before, starting, cohort } = latest;
+      const chosen = suggestionId === 'all' ? starting.suggestions : starting.suggestions.filter(({ id }) => id === suggestionId);
       if (!chosen.length && suggestionId !== 'all') return null;
-      const rules = Object.assign({}, before.rules, ...chosen.map(({ rulePatch }) => rulePatch));
-      const result = chosen.length ? await evaluateRun(rules, input, cohorts) : latest;
-      latest = { ...result, input };
-      const after = result.report;
+      const rules = Object.assign({}, starting.rules, ...chosen.map(({ rulePatch }) => rulePatch));
+      const after = chosen.length ? await evaluateRun(rules, cohort) : starting;
+      latest.report = after;
       const savings = toCents(before.exposureEurMonth) - toCents(after.exposureEurMonth);
       const cost = toCents(monthlyCostEur);
       return { before, after, roiPct: Math.round((savings - cost) * 1000 / cost) / 10, monthlyCostEur };
