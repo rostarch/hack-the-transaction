@@ -9,7 +9,8 @@ const W = 440, H = 338, CX = 220, CY = 56, RX = 200, RY = 205, SHOE = { x: 367, 
 
 const S = { tbl: {}, order: [], players: {}, bal: {}, totals: {}, speed: 1, t: 0, susp: {}, alerts: [], holds: [], cnt: {}, bets: {}, view: 'floor', focus: null };
 const inst = {}; // tableId -> [table instances]
-const dirty = { tables: new Set(), panel: true, kpi: true, focus: true };
+const dirty = { tables: new Set(), panel: true, kpi: true, focus: true, plan: true };
+let spotlight = false;
 let raf = 0;
 function kick() { if (!raf) raf = requestAnimationFrame(flush); }
 
@@ -30,7 +31,7 @@ function loadSnapshot(sn) {
   if (sn.suspicion) S.susp = sn.suspicion.players || sn.suspicion;
   ensureTables(); markAll();
 }
-function markAll() { S.order.forEach((id) => dirty.tables.add(id)); dirty.panel = dirty.kpi = dirty.focus = true; kick(); }
+function markAll() { S.order.forEach((id) => dirty.tables.add(id)); dirty.panel = dirty.kpi = dirty.focus = dirty.plan = true; kick(); }
 const hiLo = (r) => (['2', '3', '4', '5', '6'].includes(r) ? 1 : ['10', 'J', 'Q', 'K', 'A'].includes(r) ? -1 : 0);
 function tcOf(tid) {
   const c = S.cnt[tid]; if (!c) return 0;
@@ -175,25 +176,15 @@ function heatColor(h) {
   const c = h < 0.56 ? mix(A, B, h / 0.56) : mix(B, C, (h - 0.56) / 0.44); return `rgb(${c})`;
 }
 
-/* ---------- floor ---------- */
+/* ---------- floor plan ---------- */
 function ensureTables() {
-  const room = $('room');
-  if (room.children.length === S.order.length && S.order.every((id, i) => room.children[i].dataset.tid === id)) return;
-  room.innerHTML = ''; for (const k in inst) delete inst[k];
-  for (const id of S.order) {
-    const cell = document.createElement('div'); cell.className = 'tcell'; cell.dataset.tid = id;
-    const sc = document.createElement('div'); sc.className = 'tscale'; const o = makeTable(id, false);
-    sc.appendChild(o.el); cell.appendChild(sc); room.appendChild(cell); (inst[id] ??= []).push(o);
-  }
-  fit();
+  FloorPlan.build($('plan'), S.order.map((id) => ({ id, name: S.tbl[id]?.name })), {
+    onSeat: (pid) => openFocus(pid),
+    onTable: (tid) => { const t = S.tbl[tid]; if (!t) return; const ps = t.seats.filter(Boolean).sort((a, b) => (S.susp[b.playerId]?.score || 0) - (S.susp[a.playerId]?.score || 0)); if (ps[0]) openFocus(ps[0].playerId); },
+  });
+  dirty.plan = true; kick();
 }
-function fit() {
-  const room = $('room'); if (!room.children.length) return;
-  const cols = room.children.length <= 4 ? 2 : 3; room.style.gridTemplateColumns = `repeat(${cols},1fr)`;
-  const cw = room.clientWidth / cols - 10, ch = room.clientHeight / 2 - 6, s = Math.min(cw / W, ch / H);
-  for (const cell of room.children) { cell.style.width = W * s + 'px'; cell.style.height = H * s + 'px'; cell.firstChild.style.transform = `scale(${s})`; }
-  if (S.focus) fitFocus();
-}
+function fit() { if (S.focus) fitFocus(); }
 addEventListener('resize', fit);
 
 /* ---------- focus drawer ---------- */
@@ -243,36 +234,47 @@ function spark(h) {
   const pts = a.map((v, i) => `${(i / (n - 1)) * 74},${y(v).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 74 28">${[40, 70, 85].map((v) => `<line class="th" x1="0" x2="74" y1="${y(v)}" y2="${y(v)}"/>`).join('')}<polyline points="${pts}"/></svg>`;
 }
-let lastPanel = '';
+const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+const tno = (tid) => 'T' + (S.order.indexOf(tid) + 1);
+function headline() {
+  const hot = suspects().filter((s) => LV[s.level] >= 2), watch = suspects().filter((s) => s.level === 'watch');
+  if (hot.length === 1) { const h = hot[0]; return `One player at ${tno(h.tableId || S.players[h.playerId]?.tableId)} <em>isn’t human</em>.`; }
+  if (hot.length > 1) return `${NUM[hot.length] || hot.length} players <em>aren’t human</em>.`;
+  if (watch.length) return `${NUM[watch.length] || watch.length} ${watch.length > 1 ? 'players are' : 'player is'} <em>worth a second look</em>.`;
+  return 'The floor is <em>calm</em>.';
+}
 function paintPanel() {
-  const top = suspects().slice(0, 5);
+  const hl = headline(), he = $('headline'); if (he._s !== hl) { he._s = hl; he.innerHTML = hl; }
+  const top = suspects().filter((s) => s.level !== 'calm').slice(0, 3);
   const w = $('watch'), ws = JSON.stringify(top.map((s) => [s.playerId, Math.round(s.score), s.level, s.history?.length]));
   if (w._s !== ws) {
     w._s = ws;
-    w.innerHTML = top.length ? top.map((s) => { const p = S.players[s.playerId] || {}, r = (s.reasons || []).slice().sort((a, b) => b.strength - a.strength)[0];
-      return `<div class="wrow" data-p="${esc(s.playerId)}"><div class="av" style="background:${esc(p.avatar || '#c9a96e')};color:${lum(p.avatar) > 0.5 ? '#101010' : '#f3eee4'}">${initials(s.name)}</div>
-      <div><div class="n">${esc(s.name)} <span class="pill ${s.level}">${s.level}</span></div><div class="r">${s.level === 'calm' ? 'Nothing unusual' : r ? esc(r.label) : 'No pattern yet'}</div></div>${spark(s.history)}</div>`; }).join('')
-      : '<div class="empty-note">The floor is calm. No one is being watched.</div>';
+    w.innerHTML = top.length ? top.map((s) => `<div class="wrow lv-${s.level}" data-p="${esc(s.playerId)}">
+      <span class="wn">${esc(s.name)}</span><span class="wt">${esc(tno(s.tableId || S.players[s.playerId]?.tableId))}</span>
+      ${spark(s.history)}<span class="ws">${Math.round(s.score)}</span><span class="wl">${s.level}</span></div>`).join('')
+      : '<div class="empty-note">No one is being watched.</div>';
     w.querySelectorAll('.wrow').forEach((n) => (n.onclick = () => openFocus(n.dataset.p)));
+    const r = top[0] && (top[0].reasons || []).slice().sort((a, b) => b.strength - a.strength)[0];
+    $('watchWhy').textContent = r ? `${top[0].name}: ${r.label.charAt(0).toLowerCase() + r.label.slice(1)}${/[.!?]$/.test(r.label) ? '' : '.'}` : '';
+    $('watchN').textContent = top.length ? `${top.length} of ${Object.keys(S.susp).length} scored` : '';
   }
   const al = $('alerts'), as = JSON.stringify(S.alerts.map((a) => [a.playerId, a.to, a.t]));
-  if (al._s !== as) { al._s = as; al.innerHTML = S.alerts.length ? S.alerts.slice(0, 8).map((a) => `<div class="fe"><time>${a.wall || fmtT(a.t)}</time><p>${esc(a.headline)}</p></div>`).join('') : '<div class="empty-note">No alerts yet.</div>'; }
-  const ho = $('holds'), hs = JSON.stringify(S.holds.map((h) => [h.playerId, h.amountEur, h.t]));
-  if (ho._s !== hs) { ho._s = hs; ho.innerHTML = S.holds.length ? S.holds.slice(0, 5).map((h) => { const u = h.payment?.stripe?.dashboardUrl;
-    return `<div class="fe"><time class="amtbig" style="font-size:17px">${eur(h.amountEur)}</time><p>${esc(h.name)}<em>${esc(h.reason)}</em>${u ? `<em><a href="${esc(u)}" target="_blank" rel="noopener">View in Stripe</a></em>` : ''}</p></div>`; }).join('') : '<div class="empty-note">Nothing held.</div>'; }
+  if (al._s !== as) { al._s = as; al.innerHTML = S.alerts.length ? S.alerts.slice(0, 6).map((a) => `<div class="fe lv-${esc(a.to)}"><time>${a.wall || fmtT(a.t)}</time><p>${esc(a.headline)}</p></div>`).join('') : '<div class="empty-note">Quiet. No alerts yet.</div>'; }
 }
 function paintKpi() {
-  let seated = 0; for (const t of Object.values(S.tbl)) for (const s of t.seats) if (s) seated++;
+  let seated = 0, seats = 0; for (const t of Object.values(S.tbl)) for (const s of t.seats) { seats++; if (s) seated++; }
   let risk = 0; for (const s of suspects()) if (LV[s.level] >= 2 && S.bal[s.playerId] != null) risk += S.bal[s.playerId];
   const held = S.holds.reduce((a, h) => a + (h.amountEur || 0), 0);
-  $('kPlayers').textContent = seated; $('kGgr').textContent = eur(S.totals.ggr);
+  $('kPlayers').textContent = `${seated}/${seats}`; $('kGgr').textContent = eur(S.totals.ggr);
   const k = $('kRisk'); k.textContent = eur(risk); k.classList.toggle('warm', risk > 0);
-  $('kHeld').innerHTML = `${S.holds.length} <small>· ${eur(held)}</small>`; $('kHeld').classList.toggle('warm', S.holds.length > 0);
+  $('kHeld').textContent = S.holds.length ? `${S.holds.length} · ${eur(held)}` : '0'; $('kHeld').classList.toggle('warm', S.holds.length > 0);
+  $('clock').textContent = fmtT(S.t);
 }
 function paintSpeed() { document.documentElement.style.setProperty('--anim', (S.speed >= 50 ? 80 : S.speed >= 10 ? 220 : 450) + 'ms'); document.querySelectorAll('#speed button').forEach((b) => b.classList.toggle('on', +b.dataset.s === S.speed)); }
 
 function flush() {
   raf = 0;
+  if (dirty.tables.size || dirty.plan || dirty.panel) { FloorPlan.update(S, { spotlight }); dirty.plan = false; }
   for (const id of dirty.tables) (inst[id] || []).forEach((o) => o.update());
   dirty.tables.clear();
   if (dirty.panel) { dirty.panel = false; paintPanel(); }
@@ -283,23 +285,20 @@ function flush() {
 /* ---------- controls ---------- */
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).catch(() => {});
 function setSpeed(s) { S.speed = s; paintSpeed(); post('/api/speed', { speed: s }); }
-function setView(v) {
-  S.view = v; document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-  $('floor').hidden = v !== 'floor'; $('soon').hidden = v === 'floor'; if (v !== 'floor') closeFocus(); else fit();
-}
-document.querySelectorAll('.nav').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 document.querySelectorAll('#speed button').forEach((b) => (b.onclick = () => setSpeed(+b.dataset.s)));
-$('helpBtn').onclick = () => ($('legend').hidden = !$('legend').hidden);
+const toggleLegend = () => ($('legend').hidden = !$('legend').hidden);
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'escape') { closeFocus(); $('legend').hidden = true; }
-  else if (k === 'f') { setView('floor'); closeFocus(); }
-  else if (k === 't') { const s = suspects()[0]; if (s) { setView('floor'); openFocus(s.playerId); } }
+  else if (k === 'f') { closeFocus(); spotlight = false; dirty.plan = true; kick(); }
+  else if (k === 't') { const s = suspects()[0]; if (s) openFocus(s.playerId); }
+  else if (k === 'w') { spotlight = !spotlight; dirty.plan = true; kick(); }
   else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(10); else if (k === '3') setSpeed(50);
   else if (k === 'r') { closeFocus(); post('/api/reset', { seed: 7 }); }
-  else if (e.key === '?') $('legend').hidden = !$('legend').hidden;
+  else if (e.key === '?') toggleLegend();
 });
+$('keys').onclick = toggleLegend;
 
 /* ---------- data ---------- */
 async function loadSusp() {
@@ -329,20 +328,19 @@ function cage(p) {
   CAGE.unshift(p); CAGE.length = Math.min(CAGE.length, 12);
   const el = document.getElementById('cage'); if (!el) return;
   const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  el.innerHTML = CAGE.slice(0, 5).map((x) => {
-    const pl = (S.players && S.players[x.playerId]) || {}; const name = pl.name || x.playerId.replace(/^p_/, '');
-    const out = x.kind === 'cashout'; const tags = [];
-    if (x.stripe) tags.push(`<a class="tag ${x.status === 'held' ? 'held' : 'ok'}" href="${esc(x.stripe.dashboardUrl)}" target="_blank" rel="noopener">Stripe · ${x.status === 'held' ? 'authorised, not captured' : esc(x.status)} ↗</a>`);
-    else tags.push(`<span class="tag">${x.status === 'held' ? 'held' : 'ledger · simulated'}</span>`);
+  el.innerHTML = CAGE.slice(0, 4).map((x) => {
+    const pl = (S.players && S.players[x.playerId]) || {}; const name = pl.name || String(x.playerId || '').replace(/^p_/, '');
+    const out = x.kind === 'cashout', held = x.status === 'held'; const rails = [];
+    if (x.stripe) rails.push(`<a class="rail ${held ? 'held' : ''}" href="${esc(x.stripe.dashboardUrl)}" target="_blank" rel="noopener">Stripe · ${held ? 'authorised, not captured' : esc(x.status)} ↗</a>`);
+    else rails.push(`<span class="rail sim">${held ? 'held' : 'ledger · simulated'}</span>`);
     if (x.obp) {
       const from = BANKS[x.obp.bankId] || x.obp.bankId, to = x.obp.counterpartyBankId ? (BANKS[x.obp.counterpartyBankId] || x.obp.counterpartyBankId) : null;
       const n = (x.obp.transactionIds || [x.obp.transactionId]).filter(Boolean).length;
-      tags.push(`<span class="tag ${x.obp.backend === 'local' ? '' : 'ok'}">OBP ${x.obp.backend === 'local' ? 'local' : 'sandbox'} · ${out && to ? esc(from) + ' → ' + esc(to) : 'into ' + esc(from)}${n > 1 ? ' · ' + n + ' transfers' : ''}</span>`);
-      if (out && x.obp.counterpartyBankId && x.obp.counterpartyBankId !== x.obp.bankId) tags.push('<span class="tag warn">different bank than the card</span>');
+      rails.push(`<span class="rail">OBP ${x.obp.backend === 'local' ? 'local' : 'sandbox'} · ${out && to ? esc(from) + ' → ' + esc(to) : 'into ' + esc(from)}${n > 1 ? ' · ' + n + ' transfers' : ''}</span>`);
+      if (out && x.obp.counterpartyBankId && x.obp.counterpartyBankId !== x.obp.bankId) rails.push('<span class="rail warn">different bank than the card</span>');
     }
-    const time = new Date().toTimeString().slice(0, 8);
-    return `<div class="crow"><span>${x._time || (x._time = time)}</span><span class="av" style="background:${esc(pl.avatar || '#8b8478')}">${esc(name.slice(0, 2).toUpperCase())}</span>
-      <span class="nm">${esc(name)}</span><span>${out ? 'Cash-out · bank transfer' : 'Deposit · card'}</span>
-      <span class="camt ${out ? 'out' : ''}">${out ? '−' : '+'}€${Number(x.amountEur).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span class="tags">${tags.join('')}</span></div>`;
+    return `<div class="lrow ${held ? 'held' : ''}"><time>${x._time}</time><span class="ln">${esc(name)}</span>
+      <span class="lk">${out ? 'Cash-out · bank transfer' : 'Deposit · card'}</span>
+      <span class="la ${out ? 'out' : ''}">${out ? '−' : '+'}€${Number(x.amountEur).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span class="lr">${rails.join('')}</span></div>`;
   }).join('');
 }
