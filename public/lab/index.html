@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Lab — House Edge red-teams itself, every second.</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/lab/lab.css">
+  <script type="module" src="/lab/lab.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <a href="/floor">← House Edge</a>
+      <span id="data-status" role="status">Connecting…</span>
+      <h1>The Lab</h1>
+      <p>House Edge red-teams itself, every second.</p>
+    </header>
+
+    <dl class="metrics" aria-label="Latest round results">
+      <div class="panel"><dt>Bots caught</dt><dd id="caught">—</dd></div>
+      <div class="panel"><dt>Real players bothered</dt><dd id="false-alarms">—</dd></div>
+      <div class="panel"><dt>€ at risk</dt><dd id="exposure">—</dd></div>
+    </dl>
+
+    <div class="results">
+      <section class="panel trends" aria-labelledby="trends-title">
+        <h2 id="trends-title">Detection over time</h2>
+        <div class="chart">
+          <div class="chart-scale" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+          <svg viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-labelledby="chart-title">
+            <title id="chart-title">Bots caught and real players bothered by round, from 0 to 100 percent</title>
+            <path class="grid" d="M 0 4 H 640 M 0 64 H 640 M 0 124 H 640"/>
+            <path id="caught-line" class="series caught"/>
+            <path id="false-line" class="series false-alarms"/>
+          </svg>
+        </div>
+        <div class="chart-footer">
+          <ul class="legend"><li class="caught">Bots caught</li><li class="false-alarms">False alarms</li></ul>
+          <span id="round-range"></span>
+        </div>
+      </section>
+
+      <section class="panel change-panel" aria-labelledby="change-title">
+        <h2 id="change-title">What changed</h2>
+        <p id="feed-empty">Waiting for the first round…</p>
+        <ol id="feed" aria-label="Latest changes"></ol>
+      </section>
+    </div>
+
+    <div class="settings">
+      <section class="panel" aria-labelledby="weights-title">
+        <h2 id="weights-title">Signal weights</h2>
+        <dl id="weights"></dl>
+      </section>
+
+      <section class="panel controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Live detector controls</h2>
+        <div class="control-row">
+          <label for="sensitivity">Sensitivity</label>
+          <output id="sensitivity-value" for="sensitivity">—</output>
+        </div>
+        <input id="sensitivity" type="range" min="0" max="1" step="0.01" value="0.5"
+          aria-describedby="sensitivity-status" disabled>
+        <p class="control-status" id="sensitivity-status" role="status"></p>
+        <label class="control-row toggle" for="autotune">
+          <span>Auto-tune live detector</span>
+          <input id="autotune" type="checkbox" role="switch" aria-describedby="autotune-status" disabled>
+        </label>
+        <p class="control-status" id="autotune-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
