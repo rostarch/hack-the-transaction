@@ -7,6 +7,7 @@
 | C2 | marco_92 bot (separate process, HTTP+SSE only) | codex | done (merged) | agent/codex-C2 | bots/**, test/marco.test.js, docs/agent-summaries/C2.md | npm test | Hi-Lo TC, ramp 1-12u, basic+I18, jitter timing, cashout to other bank |
 | C3D | detector + hold policy | codex | in-progress | agent/codex-C3D | src/detector/**, test/detector.test.js, minimal src/casino/index.js + src/server.js wiring | npm test | marco reaches hold ~60 hands, crowd <70, held cashout |
 | C3U | luxury live floor UI | claude | in-progress | agent/claude-C3U | public/index.html, public/app.js, public/style.css, public/assets/** | load / | chic top-down floor, glows, watchlist, focus drawer |
-| C3U2 | floor redesign: plan x Swiss editorial (Opus) | claude | in-progress | agent/claude-C3U2 | public/index.html, public/app.js, public/style.css, public/assets/** | screenshot | hand-designed look |
+| C3U2 | floor redesign (Opus) | claude | KILLED (stalled on API connection resets, wrote nothing) | agent/claude-C3U2 | public/index.html, public/app.js, public/style.css, public/assets/** | screenshot | hand-designed look |
 | C4A | scale + journey + presenter + join | codex | in-progress | agent/codex-C4A | src/scale/**, src/journey/**, public/join.html, server routes | npm test | per v2.2 |
 | C4B | table zoom + journey views (Sonnet) | claude | in-progress | agent/claude-C4B | public/views/** | screenshots | judge-obvious, minimal |
+| C3F1 | floor plan + layout (Opus, small run) | claude | in-progress | agent/claude-C3F1 | public/index.html, public/app.js, public/style.css, public/floor-plan.js | screenshot | plan floor |
