@@ -3,13 +3,14 @@
    Hook for the next run (ambient guests, money lines): FloorPlan.coords() returns plan-space points; FloorPlan.svg() the <svg>. */
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
-  const VB = { w: 1400, h: 880 };
-  const ROOM = { x0: 160, y0: 120, x1: 1240, y1: 760 };           // inner wall face
-  const M_PER_U = 12.4 / (ROOM.x1 - ROOM.x0);                      // 1080 u = 12.40 m
-  const R = 100, SEAT_R = 124, NAME_R = 140;                       // table radius, seat ring, label ring
-  const SLOTS = [{ x: 410, y: 210 }, { x: 790, y: 210 }, { x: 410, y: 480 }, { x: 790, y: 480 }];
-  const CAGE = { x: 1050, y: 120, w: 190, h: 200 };
-  const DOOR = { x: 610, w: 90 };                                  // opening in the south wall
+  const VB = { w: 1400, h: 900 };
+  const ROOM = { x0: 130, y0: 90, x1: 1260, y1: 770 };            // inner wall face
+  const M_PER_U = 12.4 / 1080;                                     // 1 m = 87 u (unchanged drawing scale)
+  const R = 132, SEAT_R = 164, NAME_R = 180;                       // table radius, seat ring, label ring
+  const SLOTS = [{ x: 390, y: 190 }, { x: 850, y: 190 }, { x: 390, y: 490 }, { x: 850, y: 490 }];
+  const CAGE = { x: 1090, y: 90, w: 170, h: 150 };
+  const DOOR = { x: 660, w: 90 };
+  const ROUL = [[1372, 290], [1380, 610]];                                  // opening in the south wall
   const f = (n) => Math.round(n * 10) / 10;
   const mk = (tag, attrs, parent, text) => {
     const e = document.createElementNS(NS, tag);
@@ -39,8 +40,8 @@
     mk('path', { d: `M${c.x},${c.y}V${c.y + c.h}H${c.x + c.w}`, class: 'wall-thin' }, g);
     mk('line', { x1: c.x + 30, y1: c.y + c.h, x2: c.x + c.w - 30, y2: c.y + c.h, class: 'grille' }, g);
     for (let x = c.x + 36; x < c.x + c.w - 30; x += 12) mk('line', { x1: x, y1: c.y + c.h - 6, x2: x, y2: c.y + c.h + 6, class: 'tick' }, g);
-    mk('text', { x: c.x + c.w / 2, y: c.y + 90, class: 'lbl c strong' }, g, 'THE CAGE');
-    mk('text', { x: c.x + c.w / 2, y: c.y + 108, class: 'lbl c' }, g, 'CASHIER · STRIPE · OBP');
+    mk('text', { x: c.x + c.w / 2, y: c.y + 64, class: 'lbl c strong' }, g, 'THE CAGE');
+    mk('text', { x: c.x + c.w / 2, y: c.y + 82, class: 'lbl c' }, g, 'CASHIER · STRIPE · OBP');
   }
   function dims(g) {
     const { x0, y0, x1, y1 } = ROOM, y = y0 - 52, x = x0 - 62;
@@ -50,14 +51,14 @@
     mk('line', { x1: x, y1: y0 - 14, x2: x, y2: y1 + 14, class: 'dim' }, g); tick(x, y0 - 14); tick(x, y1 + 14);
     mk('text', { x: x - 10, y: (y0 + y1) / 2, class: 'lbl c', transform: `rotate(-90 ${x - 10} ${(y0 + y1) / 2})` }, g, ((y1 - y0 + 28) * M_PER_U).toFixed(2) + ' m');
     // north arrow
-    const n = { x: x1 - 40, y: y1 - 60 };
+    const n = { x: x1 - 36, y: y1 - 44 };
     mk('circle', { cx: n.x, cy: n.y, r: 18, class: 'hair' }, g);
     mk('path', { d: `M${n.x},${n.y - 18}L${n.x + 6},${n.y + 8}L${n.x},${n.y + 3}L${n.x - 6},${n.y + 8}Z`, class: 'north' }, g);
     mk('text', { x: n.x, y: n.y - 26, class: 'lbl c strong' }, g, 'N');
     // scale bar 0–1–2–5 m
-    const sx = x0 + 30, sy = y1 - 40, u = 1 / M_PER_U;
-    [[0, 1], [1, 2], [2, 5]].forEach(([a, b], i) => mk('rect', { x: sx + a * u, y: sy, width: (b - a) * u, height: 5, class: i % 2 ? 'bar-w' : 'bar-b' }, g));
-    [0, 1, 2, 5].forEach((m) => mk('text', { x: sx + m * u, y: sy - 8, class: 'lbl c' }, g, m + (m === 5 ? ' m' : '')));
+    const sx = x0 + 24, sy = y1 - 22, u = 1 / M_PER_U;
+    [[0, 1], [1, 2], [2, 4]].forEach(([a, b], i) => mk('rect', { x: sx + a * u, y: sy, width: (b - a) * u, height: 5, class: i % 2 ? 'bar-w' : 'bar-b' }, g));
+    [0, 1, 2, 4].forEach((m) => mk('text', { x: sx + m * u, y: sy - 8, class: 'lbl c' }, g, m + (m === 4 ? ' m' : '')));
   }
   /* the rest of the casino: dimmed, no data, partly cropped by the viewport */
   function surroundings(g) {
@@ -65,19 +66,20 @@
     // neighbouring room walls
     mk('path', { d: `M-400,${y0 - 14}H${x0 - 14}M${x1 + 14},${y0 - 14}H1900M-400,${y1 + 14}H${DOOR.x}M${DOOR.x + DOOR.w},${y1 + 14}H1900`, class: 'wall-thin' }, g);
     // slots: a row of cabinets along the west hall
-    for (let i = -2; i < 13; i++) { const y = y0 - 40 + i * 58; mk('rect', { x: 52, y, width: 44, height: 46, rx: 3, class: 'furn' }, g); mk('circle', { cx: 108, cy: y + 23, r: 7, class: 'furn' }, g); }
-    mk('text', { x: 74, y: y1 + 60, class: 'lbl c' }, g, 'SLOTS');
+    for (let i = -2; i < 13; i++) { const y = y0 - 40 + i * 58; mk('rect', { x: 14, y, width: 40, height: 46, rx: 3, class: 'furn' }, g); mk('circle', { cx: 64, cy: y + 23, r: 6, class: 'furn' }, g); }
+    mk('text', { x: 40, y: y1 + 70, class: 'lbl c' }, g, 'SLOTS');
     // roulette wheels to the east
-    [[1360, 270], [1380, 600]].forEach(([cx, cy]) => {
-      mk('circle', { cx, cy, r: 56, class: 'furn' }, g); mk('circle', { cx, cy, r: 38, class: 'furn' }, g); mk('circle', { cx, cy, r: 8, class: 'furn' }, g);
-      for (let a = 0; a < 360; a += 30) { const r = (a * Math.PI) / 180; mk('line', { x1: cx + 8 * Math.cos(r), y1: cy + 8 * Math.sin(r), x2: cx + 38 * Math.cos(r), y2: cy + 38 * Math.sin(r), class: 'furn' }, g); }
+    ROUL.forEach(([cx, cy]) => {
+      mk('circle', { cx, cy, r: 56, class: 'furn' }, g); const wg = mk('g', { class: 'wheel', 'data-cx': cx, 'data-cy': cy }, g);
+      mk('circle', { cx, cy, r: 38, class: 'furn' }, wg); mk('circle', { cx, cy, r: 8, class: 'furn' }, wg);
+      for (let a = 0; a < 360; a += 30) { const r = (a * Math.PI) / 180; mk('line', { x1: cx + 8 * Math.cos(r), y1: cy + 8 * Math.sin(r), x2: cx + 38 * Math.cos(r), y2: cy + 38 * Math.sin(r), class: 'furn' }, wg); }
       mk('rect', { x: cx - 30, y: cy + 64, width: 160, height: 60, rx: 4, class: 'furn' }, g);
     });
-    mk('text', { x: 1300, y: 185, class: 'lbl c' }, g, 'ROULETTE');
+    mk('text', { x: 1372, y: 196, class: 'lbl c' }, g, 'ROULETTE');
     // bar along the south hall
-    mk('path', { d: `M220,${y1 + 120}H1000A30,30 0 0 1 1030,${y1 + 150}V${y1 + 260}`, class: 'furn wide' }, g);
-    for (let x = 250; x < 1000; x += 46) mk('circle', { cx: x, cy: y1 + 98, r: 9, class: 'furn' }, g);
-    mk('text', { x: 300, y: y1 + 158, class: 'lbl' }, g, 'BAR');
+    mk('path', { d: `M860,${y1 + 96}H1240A30,30 0 0 1 1270,${y1 + 126}V${y1 + 200}`, class: 'furn wide' }, g);
+    for (let x = 880; x < 1240; x += 40) mk('circle', { cx: x, cy: y1 + 74, r: 8, class: 'furn' }, g);
+    mk('text', { x: 820, y: y1 + 100, class: 'lbl e' }, g, 'BAR');
     // poker table, north-west, cropped
     mk('rect', { x: -60, y: -40, width: 220, height: 110, rx: 55, class: 'furn' }, g);
     for (let i = 0; i < 5; i++) mk('circle', { cx: -30 + i * 44, cy: 88, r: 8, class: 'furn' }, g);
@@ -88,12 +90,12 @@
     const tg = mk('g', { class: 'tbl-g', 'data-tid': tid }, g);
     mk('path', { d: `M${c.x - R},${c.y}H${c.x + R}A${R},${R} 0 0 1 ${c.x - R},${c.y}Z`, class: 'felt-plan' }, tg);
     mk('path', { d: `M${c.x + R * 0.62},${c.y}A${R * 0.62},${R * 0.62} 0 0 1 ${c.x - R * 0.62},${c.y}`, class: 'hair' }, tg);
-    mk('rect', { x: c.x - 26, y: c.y + 4, width: 52, height: 9, class: 'tray' }, tg);
-    mk('circle', { cx: c.x, cy: c.y - 16, r: 7, class: 'dealer-dot' }, tg);
-    const label = mk('text', { x: c.x - R - 30, y: c.y - 46, class: 'tlabel' }, tg);
+    mk('rect', { x: c.x - 34, y: c.y + 5, width: 68, height: 11, class: 'tray' }, tg);
+    mk('circle', { cx: c.x, cy: c.y - 18, r: 8, class: 'dealer-dot' }, tg);
+    const label = mk('text', { x: c.x - R - 30, y: c.y - 30, class: 'tlabel' }, tg);
     mk('tspan', { class: 'tno' }, label, 'T' + (i + 1) + '  ');
     mk('tspan', {}, label, String(name || tid).toUpperCase());
-    const count = mk('text', { x: c.x + R + 30, y: c.y - 46, class: 'lbl e' }, tg, '0/7');
+    const count = mk('text', { x: c.x + R + 30, y: c.y - 30, class: 'lbl e' }, tg, '0/7');
     const seats = [];
     for (let k = 0; k < 7; k++) {
       const p = seatXY(c, k), n = seatXY(c, k, NAME_R), cos = Math.cos(Math.PI - seatAngle(k));
@@ -168,7 +170,40 @@
       tables: Object.fromEntries(tables.map((t) => [t.id, { ...view[t.id].c, r: R }])),
       entrance: { x: DOOR.x + DOOR.w / 2, y: ROOM.y1 + 7 },
       cage: { x: CAGE.x + CAGE.w / 2, y: CAGE.y + CAGE.h + 18 },  // the counter window, floor side
+      cageLabel: { x: CAGE.x + CAGE.w / 2, y: CAGE.y + 116 },
+      slots: Array.from({ length: 15 }, (_, i) => ({ x: 14, y: ROOM.y0 - 40 + (i - 2) * 58, w: 40, h: 46 })),
+      wheels: ROUL.map(([x, y]) => ({ x, y })),
+      graph: walkGraph(),
     };
+  }
+  /* aisles guests walk along (plan units). Spots (s:1) are where they linger; r = scatter radius. */
+  function walkGraph() {
+    const { x0, y1, x1 } = ROOM, dx = DOOR.x + DOOR.w / 2, mid = (SLOTS[0].x + SLOTS[1].x) / 2;
+    const N = {
+      din: [dx, y1 - 26], dout: [dx, y1 + 34], a1: [mid, 405], a2: [mid, 718], a3: [x0 + 50, 405], a4: [x1 - 60, 405],
+      a5: [x0 + 60, 726], a6: [x1 - 70, 726], cq: [CAGE.x + CAGE.w / 2, CAGE.y + CAGE.h + 46], hw: [92, y1 + 34], he: [x1 + 34, y1 + 34],
+      sl1: [92, 160], sl2: [92, 400], sl3: [92, 640], bar1: [930, y1 + 52], bar2: [1160, y1 + 52], ro1: [x1 + 40, 380], ro2: [x1 + 40, 520],
+      w1: [mid, 140], w2: [mid, 560], w3: [x0 + 50, 560],
+    };
+    const spots = { cq: 26, sl1: 30, sl2: 30, sl3: 30, bar1: 50, bar2: 50, ro1: 24, ro2: 24, w1: 30, w2: 30, w3: 30, a5: 30, a6: 30 };
+    const E = 'din-dout din-a2 a2-a1 a1-a3 a1-a4 a2-a5 a2-a6 a5-a3 a6-a4 a4-cq a1-w1 a1-w2 a2-w2 a3-w3 a5-w3 dout-hw dout-bar1 bar1-bar2 bar2-he hw-sl3 sl3-sl2 sl2-sl1 he-ro2 ro2-ro1';
+    const nodes = {};
+    for (const k in N) nodes[k] = { x: N[k][0], y: N[k][1], r: spots[k] || 10, spot: !!spots[k], adj: [] };
+    for (const e of E.split(' ')) { const [p, q] = e.split('-'); nodes[p].adj.push(q); nodes[q].adj.push(p); }
+    return { nodes, aisleFor: (tid) => (view[tid] && view[tid].c.y < 400 ? 405 : 718), midX: mid };
+  }
+  /* W: wide (whole drawing) vs close (the salon only). Animated viewBox; ambient follows via getScreenCTM. */
+  let vbNow = [0, 0, VB.w, VB.h], vbRaf = 0;
+  function setClose(close) {
+    if (!svg) return;
+    const to = close ? [ROOM.x0 - 80, ROOM.y0 - 70, ROOM.x1 - ROOM.x0 + 160, ROOM.y1 - ROOM.y0 + 150] : [0, 0, VB.w, VB.h];
+    const from = vbNow.slice(), t0 = performance.now(); cancelAnimationFrame(vbRaf);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 450), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      vbNow = from.map((v, i) => v + (to[i] - v) * e); svg.setAttribute('viewBox', vbNow.map(f).join(' '));
+      if (k < 1) vbRaf = requestAnimationFrame(step);
+    };
+    vbRaf = requestAnimationFrame(step);
   }
   /* convert plan coordinates to client pixels (for HTML overlays) */
   function toScreen(pt) {
@@ -176,5 +211,5 @@
     const p = svg.createSVGPoint(); p.x = pt.x; p.y = pt.y; const r = p.matrixTransform(m); return { x: r.x, y: r.y };
   }
 
-  window.FloorPlan = { build, update, coords, toScreen, svg: () => svg };
+  window.FloorPlan = { build, update, coords, toScreen, setClose, svg: () => svg };
 })();
