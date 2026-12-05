@@ -109,7 +109,7 @@ function beat2Table(bus) {
       const scale = root.getBoundingClientRect().width / 1160 || 1, a = shoe.getBoundingClientRect(), b = el.getBoundingClientRect();
       el.style.transition = 'none'; el.style.transform = `translate(${(a.left - b.left) / scale}px, ${(a.top - b.top) / scale}px) rotate(-24deg)`;
       el.getBoundingClientRect(); el.style.transition = ''; el.style.transform = '';
-      if (card && faceUp) setTimeout(() => el.classList.add('up'), 380);
+      if (card && faceUp) setTimeout(() => el.classList.add('up'), 520);
     } else if (card && faceUp) el.classList.add('up');
     return el;
   }
@@ -124,8 +124,18 @@ function beat2Table(bus) {
     s.el.querySelector('.b2-total').textContent = s.hands.map(handTotal).filter((x) => x !== '').join(' / ');
   }
 
+  // dealing queue: one table event every ~400 ms so the audience can follow each card (catches up if far behind)
+  const Q = []; let qTimer = null;
+  function pump() {
+    if (!Q.length) { qTimer = null; return; }
+    Q.shift()();
+    qTimer = setTimeout(pump, Q.length > 14 ? 120 : 400);
+  }
+  function enq(fn) { Q.push(fn); if (!qTimer) pump(); }
+
   function load(snap) {
     if (!snap?.tables) return;
+    Q.length = 0;
     const mp = snap.players?.find((p) => isMarco(p.playerId, p.name));
     tableId = mp?.tableId || tableId || 't1';
     const t = snap.tables.find((x) => x.id === tableId) || snap.tables[0]; if (!t) return;
@@ -146,16 +156,22 @@ function beat2Table(bus) {
     if (mine(ev)) setPlayer(d.seat, { playerId: d.playerId, name: d.name });
   });
   bus.on('player_leave', (ev) => { if (mine(ev) && seats[ev.data.seat]?.player?.playerId === ev.data.playerId) setPlayer(ev.data.seat, null); });
-  bus.on('round_start', (ev) => { if (mine(ev)) clearCards(); });
+  bus.on('round_start', (ev) => { if (mine(ev)) enq(clearCards); });
   bus.on('bet', (ev) => { if (mine(ev)) { const o = seats[ev.data.seat]?.el.querySelector('.b2-out'); if (o) { o.className = 'b2-out'; o.textContent = `bets €${ev.data.amount}`; } } });
-  bus.on('card', (ev) => { if (!mine(ev)) return; const d = ev.data; addCard(d.to, d.seat, d.handIndex, d.card, d.faceUp !== false && !!d.card, true); });
+  bus.on('card', (ev) => { if (!mine(ev)) return; const d = ev.data; enq(() => addCard(d.to, d.seat, d.handIndex, d.card, d.faceUp !== false && !!d.card, true)); });
   bus.on('hole_reveal', (ev) => {
-    if (!mine(ev)) return; const i = dealer.indexOf(null); if (i < 0) return;
-    dealer[i] = ev.data.card; const el = dealerEl.querySelectorAll('.pc')[i];
-    if (el) { setFace(el, ev.data.card); el.classList.add('up'); } dTotal.textContent = handTotal(dealer);
+    if (!mine(ev)) return;
+    enq(() => {
+      const i = dealer.indexOf(null); if (i < 0) return;
+      dealer[i] = ev.data.card; const el = dealerEl.querySelectorAll('.pc')[i];
+      if (el) { setFace(el, ev.data.card); el.classList.add('up'); } dTotal.textContent = handTotal(dealer);
+    });
   });
   bus.on('settle', (ev) => {
-    if (!mine(ev)) return; const by = {};
+    if (!mine(ev)) return; enq(() => settle(ev));
+  });
+  function settle(ev) {
+    const by = {};
     for (const r of ev.data.results || []) { (by[r.seat] ||= { net: 0, outs: [] }); by[r.seat].net += r.net; by[r.seat].outs.push(r.outcome); }
     for (const [seat, r] of Object.entries(by)) {
       const o = seats[seat]?.el.querySelector('.b2-out'); if (!o) continue;
@@ -163,7 +179,7 @@ function beat2Table(bus) {
       o.className = 'b2-out ' + cls;
       o.textContent = r.outs.includes('blackjack') ? `Blackjack! +€${r.net}` : r.net > 0 ? `wins +€${r.net}` : r.net < 0 ? `loses €${-r.net}` : 'push';
     }
-  });
+  }
   return {};
 }
 
@@ -198,12 +214,12 @@ function beat2Chart(bus) {
     const y = (v) => Y1 - (v / max) * (Y1 - Y0);
     data.forEach((r, i) => {
       const x = X0 + i * cw, heat = clamp(r.tc / 4, 0, 1);
-      if (heat > 0) mk('rect', { x: x + 1, y: Y0, width: cw - 2, height: Y1 - Y0, rx: 8, fill: `rgba(232,184,107,${(0.08 + 0.45 * heat).toFixed(2)})` });
-      mk('rect', { x: x + cw * 0.22, y: y(r.marco), width: cw * 0.56, height: Math.max(3, Y1 - y(r.marco)), rx: 6, fill: '#E8B86B' });
+      if (heat > 0) mk('rect', { x: x + 1, y: Y0, width: cw - 2, height: Y1 - Y0, rx: 8, fill: `rgba(63,107,85,${(0.08 + 0.35 * heat).toFixed(2)})` });
+      mk('rect', { x: x + cw * 0.22, y: y(r.marco), width: cw * 0.56, height: Math.max(3, Y1 - y(r.marco)), rx: 6, fill: '#3F6B55' });
     });
     const pts = data.map((r, i) => { const v = r.others.length ? r.others.reduce((a, b) => a + b, 0) / r.others.length : 0; return `${X0 + (i + 0.5) * cw},${y(v)}`; });
-    mk('polyline', { points: pts.join(' '), fill: 'none', stroke: '#a9b4c9', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '2 9' });
-    mk('line', { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: 'rgba(245,235,221,.35)', 'stroke-width': 2 });
+    mk('polyline', { points: pts.join(' '), fill: 'none', stroke: '#6B655C', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': '2 9' });
+    mk('line', { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: '#CFC6B8', 'stroke-width': 2 });
     mk('text', { x: X0 - 12, y: Y0 + 14, 'text-anchor': 'end' }, `${max}×`);
     mk('text', { x: X0 - 12, y: Y1, 'text-anchor': 'end' }, '0');
     mk('text', { x: X1, y: Y1 + 34, 'text-anchor': 'end' }, 'bet vs his usual bet · one column per round →');
