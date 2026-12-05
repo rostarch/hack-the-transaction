@@ -124,18 +124,23 @@ function beat2Table(bus) {
     s.el.querySelector('.b2-total').textContent = s.hands.map(handTotal).filter((x) => x !== '').join(' / ');
   }
 
-  // dealing queue: one table event every ~400 ms so the audience can follow each card (catches up if far behind)
-  const Q = []; let qTimer = null;
-  function pump() {
-    if (!Q.length) { qTimer = null; return; }
-    Q.shift()();
-    qTimer = setTimeout(pump, Q.length > 14 ? 120 : 400);
-  }
-  function enq(fn) { Q.push(fn); if (!qTimer) pump(); }
+  const show = (typeof createDealShow === 'function' ? createDealShow : window.createDealShow)({
+    cardMs: 1000, holeMs: 1000, gapMs: 2000,
+    onApply(ev) {
+      const d = ev.data || {};
+      if (ev.type === 'round_start') clearCards();
+      else if (ev.type === 'card') addCard(d.to, d.seat, d.handIndex, d.card, d.faceUp !== false && !!d.card, true);
+      else if (ev.type === 'hole_reveal') {
+        const i = dealer.indexOf(null); if (i < 0) return;
+        dealer[i] = d.card; const el = dealerEl.querySelectorAll('.pc')[i];
+        if (el) { setFace(el, d.card); el.classList.add('up'); } dTotal.textContent = handTotal(dealer);
+      } else if (ev.type === 'settle') settle(ev);
+    },
+  });
 
   function load(snap) {
     if (!snap?.tables) return;
-    Q.length = 0;
+    show.reset();
     const mp = snap.players?.find((p) => isMarco(p.playerId, p.name));
     tableId = mp?.tableId || tableId || 't1';
     const t = snap.tables.find((x) => x.id === tableId) || snap.tables[0]; if (!t) return;
@@ -156,20 +161,11 @@ function beat2Table(bus) {
     if (mine(ev)) setPlayer(d.seat, { playerId: d.playerId, name: d.name });
   });
   bus.on('player_leave', (ev) => { if (mine(ev) && seats[ev.data.seat]?.player?.playerId === ev.data.playerId) setPlayer(ev.data.seat, null); });
-  bus.on('round_start', (ev) => { if (mine(ev)) enq(clearCards); });
+  bus.on('round_start', (ev) => { if (mine(ev)) show.record(ev); });
   bus.on('bet', (ev) => { if (mine(ev)) { const o = seats[ev.data.seat]?.el.querySelector('.b2-out'); if (o) { o.className = 'b2-out'; o.textContent = `bets €${ev.data.amount}`; } } });
-  bus.on('card', (ev) => { if (!mine(ev)) return; const d = ev.data; enq(() => addCard(d.to, d.seat, d.handIndex, d.card, d.faceUp !== false && !!d.card, true)); });
-  bus.on('hole_reveal', (ev) => {
-    if (!mine(ev)) return;
-    enq(() => {
-      const i = dealer.indexOf(null); if (i < 0) return;
-      dealer[i] = ev.data.card; const el = dealerEl.querySelectorAll('.pc')[i];
-      if (el) { setFace(el, ev.data.card); el.classList.add('up'); } dTotal.textContent = handTotal(dealer);
-    });
-  });
-  bus.on('settle', (ev) => {
-    if (!mine(ev)) return; enq(() => settle(ev));
-  });
+  bus.on('card', (ev) => { if (mine(ev)) show.record(ev); });
+  bus.on('hole_reveal', (ev) => { if (mine(ev)) show.record(ev); });
+  bus.on('settle', (ev) => { if (mine(ev)) show.record(ev); });
   function settle(ev) {
     const by = {};
     for (const r of ev.data.results || []) { (by[r.seat] ||= { net: 0, outs: [] }); by[r.seat].net += r.net; by[r.seat].outs.push(r.outcome); }

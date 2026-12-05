@@ -3,8 +3,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const eur = (n) => '€' + Number(n).toLocaleString('en-IE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const getJSON = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const isMarco = (o) => o && (o.name === 'marco_92' || /marco/i.test(o.playerId || ''));
-const SAMPLE = { amountEur: 2540, risk: 89, reasons: ['Plays like a card counter', 'Bets rise and fall with the deck count', 'Decisions match perfect basic strategy'],
-  stripe: { paymentIntentId: 'pi_3Q8xYzLk2eZvKYlo1aBcD9eF', customerId: 'cus_R5tUvWxYz1AbCd' }, t: Date.now(), sample: true };
 const bankSvg = `<svg viewBox="0 0 84 84" fill="none" stroke="#1C1B19" stroke-width="3" stroke-linejoin="round"><path d="M8 32 42 12l34 20z"/><path d="M16 36v26M32 36v26M52 36v26M68 36v26M8 66h68M4 74h76"/></svg>`;
 const walletSvg = `<svg viewBox="0 0 84 84" fill="none" stroke="#1C1B19" stroke-width="3" stroke-linejoin="round"><rect x="8" y="22" width="68" height="46" rx="10"/><path d="M8 34h68M56 46h20v12H56a6 6 0 0 1 0-12z"/><circle cx="62" cy="52" r="2"/></svg>`;
 
@@ -32,36 +30,64 @@ export function mount(bus) {
 
   function data() {
     const p = pay || last;
-    const risk = hold?.risk ?? sus?.score ?? (p ? +(p.risk ?? 0) : 0) ?? 0;
-    if (hold || p) {
-      const h = hold || {};
-      const reasons = (sus?.reasons || []).map((r) => r.label || r).filter(Boolean);
-      return { amountEur: h.amountEur ?? p?.amountEur, risk: risk || h.risk || 89, stripe: p?.stripe || h.payment?.stripe || null,
-        reasons: reasons.length ? reasons : [h.reason || 'Plays like a card counter'], t: p?.t || Date.now() };
-    }
-    return SAMPLE;
+    if (!hold && !p) return null;
+    const risk = hold?.risk ?? sus?.score ?? (p ? +(p.risk ?? p.stripe?.risk ?? 0) : 0) ?? 0;
+    const h = hold || {};
+    const reasons = (sus?.reasons || []).map((r) => r.label || r).filter(Boolean);
+    return { amountEur: h.amountEur ?? p?.amountEur, risk: risk || h.risk,
+      stripe: p?.stripe || h.payment?.stripe || null,
+      reasons: reasons.length ? reasons : (h.reason ? [h.reason] : []), t: p?.t || Date.now() };
   }
   function render() {
-    const d = data(); const R = [...d.reasons]; const extra = SAMPLE.reasons;
-    while (R.length < 3) R.push(extra[R.length]);
-    const pi = d.stripe?.paymentIntentId || SAMPLE.stripe.paymentIntentId;
-    const cus = d.stripe?.customerId || SAMPLE.stripe.customerId;
-    const amt = d.amountEur ?? SAMPLE.amountEur;
-    $('.ct-amt').textContent = eur(amt); $('.ct-cardamt').textContent = eur(amt);
-    $('.ct-why').textContent = `Risk ${d.risk} / 100 · ${R[0]}`;
-    $('.ct-pi').textContent = pi; $('.ct-cus').textContent = cus; $('.ct-risk').textContent = d.risk;
+    const d = data();
+    const link = $('.ct-link');
+    if (!d) {
+      $('.ct-amt').textContent = 'waiting for hold';
+      $('.ct-cardamt').textContent = 'waiting for hold';
+      $('.ct-why').textContent = 'The detector has not held a cash-out yet.';
+      $('.ct-pi').textContent = 'waiting for hold';
+      $('.ct-cus').textContent = '—';
+      $('.ct-risk').textContent = '—';
+      $('.ct-reasons').innerHTML = '';
+      $('.ct-created').textContent = '';
+      $('.ct-sample').textContent = '';
+      $('.ct-tx').innerHTML = '';
+      $('.ct-callt').textContent = '';
+      $('.ct-dep').textContent = '';
+      if (link) { link.hidden = true; link.removeAttribute('href'); }
+      return;
+    }
+    const R = [...d.reasons];
+    const pi = d.stripe?.paymentIntentId;
+    const cus = d.stripe?.customerId;
+    const amt = d.amountEur;
+    $('.ct-amt').textContent = amt != null ? eur(amt) : 'waiting for hold';
+    $('.ct-cardamt').textContent = amt != null ? eur(amt) : 'waiting for hold';
+    $('.ct-why').textContent = d.risk != null && R[0] ? `Risk ${d.risk} / 100 · ${R[0]}` : (R[0] || 'waiting for hold');
+    $('.ct-pi').textContent = pi || 'waiting for hold';
+    $('.ct-cus').textContent = cus || '—';
+    $('.ct-risk').textContent = d.risk ?? '—';
     $('.ct-reasons').innerHTML = R.slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join('');
-    $('.ct-created').textContent = new Date(d.t).toLocaleString('en-GB');
-    $('.ct-link').href = `https://dashboard.stripe.com/test/payments/${pi}`;
-    $('.ct-sample').textContent = d.sample || !d.stripe ? 'Sample values (Stripe off or no hold yet): real format, not a live charge.' : '';
-    // OBP trail: split into 3 transfers < €1,000 summing to the cash-out
+    $('.ct-created').textContent = d.t ? new Date(d.t).toLocaleString('en-GB') : '';
+    if (pi && /^pi_/.test(pi) && !/YzLk2eZvKYlo|waiting/.test(pi)) {
+      link.hidden = false;
+      link.href = `https://dashboard.stripe.com/test/payments/${pi}`;
+      $('.ct-sample').textContent = '';
+    } else {
+      link.hidden = true;
+      link.removeAttribute('href');
+      $('.ct-sample').textContent = pi ? '' : 'waiting for hold';
+    }
+    if (amt == null) { $('.ct-tx').innerHTML = ''; $('.ct-callt').textContent = ''; return; }
     const cents = Math.round(amt * 100), a = Math.floor(cents / 3), b = Math.floor(cents / 3), c = cents - a - b;
-    const from = proof?.account?.id || 'operating-account-id';
+    const from = proof?.account?.id;
     const ts = new Date(d.t);
     $('.ct-tx').innerHTML = [a, b, c].map((v, i) => `<div class="ct-row"><span class="x">✕</span><span class="a">${eur(v / 100)}</span>
-      <span><span class="s">Blocked: House Edge decision HOLD, risk ${esc(d.risk)}</span><br><span class="t mono">transfer ${i + 1}/3 · ${new Date(+ts + i * 1500).toLocaleTimeString('en-GB')}</span></span></div>`).join('');
-    $('.ct-from').textContent = 'houseedge01 · ' + from.slice(0, 12);
-    $('.ct-callt').textContent = `POST /obp/v5.1.0/banks/houseedge01/accounts/${from}/owner/transaction-request-types/SANDBOX_TAN/transaction-requests → lumenneo01`;
+      <span><span class="s">Blocked: House Edge decision HOLD, risk ${esc(d.risk ?? '—')}</span><br><span class="t mono">transfer ${i + 1}/3 · ${new Date(+ts + i * 1500).toLocaleTimeString('en-GB')}</span></span></div>`).join('');
+    $('.ct-from').textContent = from ? ('houseedge01 · ' + from.slice(0, 12)) : 'houseedge01';
+    $('.ct-callt').textContent = from
+      ? `POST /obp/v5.1.0/banks/houseedge01/accounts/${from}/owner/transaction-request-types/SANDBOX_TAN/transaction-requests → lumenneo01`
+      : 'Waiting for the casino operating account…';
     $('.ct-dep').innerHTML = `Split under €1,000 because the sandbox needs a 2nd approver at €1,000+. ${eur(cents / 100)} = ${[a, b, c].map((v) => eur(v / 100)).join(' + ')}. ` +
       (dep ? `Marco's deposit: OBP tx <span class="mono">${esc(dep)}</span>.` : '');
   }

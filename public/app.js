@@ -45,7 +45,7 @@ function apply(e) {
   if (e.t != null) S.t = e.t;
   switch (e.type) {
     case 'hello': case 'snapshot': loadSnapshot(d); loadSusp(); return;
-    case 'reset': Ambient.reset(); Ambient.held(null); S.alerts = []; S.holds = []; S.susp = {}; S.bets = {}; S.cnt = {}; return;
+    case 'reset': Ambient.reset(); Ambient.held(null); S.alerts = []; S.holds = []; S.susp = {}; S.bets = {}; S.cnt = {}; S.vis = {}; dealShow?.reset(); return;
     case 'speed': S.speed = d.speed; paintSpeed(); return;
     case 'shuffle': S.cnt[tid] = { rc: 0, rem: 312 }; break;
     case 'round_start': if (!t) return; t.phase = 'betting'; t.roundId = d.roundId; t.turn = null; t.dealer = { cards: [] };
@@ -121,7 +121,7 @@ async function setAct(act, pid = null, remote = false) {
   const el = document.createElement('div'); el.className = 'act-view'; $('stage').appendChild(el);
   const onClose = () => Story.go(0);
   try {
-    ACT.view = act === 'table' ? mod.mountTable(el, { playerId: pid, getState: () => ({ tbl: S.tbl, susp: S.susp, cnt: S.cnt, bets: S.bets }), onClose })
+    ACT.view = act === 'table' ? mod.mountTable(el, { playerId: pid, getState: () => ({ tbl: paintedTbl(), susp: S.susp, cnt: S.cnt, bets: S.bets }), onClose })
       : act === 'journey' ? mod.mountJourney(el, { playerId: pid, onClose }) : mod.mountScale(el, { onClose });
   } catch (err) { console.error(err); el.remove(); return; }
   ACT.el = el; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
@@ -304,7 +304,14 @@ async function pollTotals() { try { const sn = await (await fetch('/api/state'))
   Story.paint();
   setInterval(() => { if (ACT.act === 'journey' && ACT.view) ACT.view.update(); }, 4000);
   const es = new EventSource('/api/stream');
-  es.onmessage = (m) => { try { apply(JSON.parse(m.data)); } catch {} };
+  es.onmessage = (m) => { try {
+    const ev = JSON.parse(m.data);
+    apply(ev);
+    if (['round_start','card','hole_reveal','decision','settle'].includes(ev.type)) dealShow.record(ev);
+    if (ev.type === 'detector_config') paintRules(ev.data);
+  } catch {} };
+  void fetch('/api/detector/config').then((r) => r.ok ? r.json() : null).then((c) => c && paintRules({ config: c }));
+
   setInterval(pollTotals, 2500);
 })();
 
@@ -334,4 +341,55 @@ function cage(p) {
       <span class="lk">${out ? 'Cash-out · bank transfer' : 'Deposit · card'}</span>
       <span class="la ${out ? 'out' : ''}">${out ? '−' : '+'}€${Number(x.amountEur).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span><span class="lr">${rails.join('')}</span></div>`;
   }).join('');
+}
+
+/* Visual cards (slow deal). Stats stay on S.tbl. */
+S.vis = {};
+function visApply(ev) {
+  const tid = ev.tableId, d = ev.data || {}, live = S.tbl[tid]; if (!live) return;
+  const v = S.vis[tid] ??= { dealer: { cards: [] }, seats: (live.seats || []).map((s) => s ? { hands: [] } : null) };
+  if (ev.type === 'round_start') {
+    v.dealer = { cards: [] };
+    v.seats = (live.seats || []).map((s) => s ? { hands: [] } : null);
+    v.roundId = d.roundId;
+  } else if (ev.type === 'card') {
+    const c = d.faceUp === false ? null : d.card;
+    if (d.to === 'dealer') v.dealer.cards.push(c);
+    else {
+      const s = (v.seats[d.seat] ??= { hands: [] });
+      const h = (s.hands[d.handIndex] ??= { cards: [] });
+      h.cards.push(c); if (d.total != null) h.total = d.total;
+    }
+  } else if (ev.type === 'hole_reveal') {
+    const i = v.dealer.cards.indexOf(null);
+    if (i >= 0) v.dealer.cards[i] = d.card; else v.dealer.cards.push(d.card);
+  } else if (ev.type === 'decision' && d.action === 'split') {
+    const hands = v.seats[d.seat]?.hands, hand = hands?.[d.handIndex];
+    if (hand?.cards.length === 2) hands.splice(d.handIndex + 1, 0, { cards: [hand.cards.pop()] });
+  }
+  dirty.tables.add(tid); kick();
+}
+function paintedTbl() {
+  const out = {};
+  for (const [id, tbl] of Object.entries(S.tbl)) {
+    const v = S.vis[id];
+    if (!v) {
+      out[id] = { ...tbl, dealer: { ...(tbl.dealer || {}), cards: [] },
+        seats: (tbl.seats || []).map((s) => s ? { ...s, hands: (s.hands || []).map((h) => ({ ...h, cards: [] })) } : s) };
+      continue;
+    }
+    out[id] = { ...tbl, dealer: { ...(tbl.dealer || {}), cards: v.dealer.cards },
+      seats: (tbl.seats || []).map((s, i) => s ? { ...s, hands: v.seats[i]?.hands?.length ? v.seats[i].hands : [{ cards: [], bet: s.hands?.[0]?.bet }] } : s) };
+  }
+  return out;
+}
+const dealShow = (typeof createDealShow === 'function' ? createDealShow({ onApply: visApply, cardMs: 1000, holeMs: 1000, gapMs: 2000 }) : { record() {}, reset() {} });
+let rulesRev = 0, rulesAt = null;
+function paintRules(data) {
+  const el = $('rulesChip'); if (!el) return;
+  const cfg = data?.config || data || {};
+  if (data?.config || data?.players) { rulesRev += 1; rulesAt = new Date(); }
+  else if (!rulesRev) rulesRev = 1;
+  const when = rulesAt ? rulesAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'default';
+  el.textContent = `Detector rules v${rulesRev} · tuned by Lab ${when}`;
 }
