@@ -7,3 +7,4 @@
 | C2 | marco_92 bot (separate process, HTTP+SSE only) | codex | done (merged) | agent/codex-C2 | bots/**, test/marco.test.js, docs/agent-summaries/C2.md | npm test | Hi-Lo TC, ramp 1-12u, basic+I18, jitter timing, cashout to other bank |
 | C3D | detector + hold policy | codex | in-progress | agent/codex-C3D | src/detector/**, test/detector.test.js, minimal src/casino/index.js + src/server.js wiring | npm test | marco reaches hold ~60 hands, crowd <70, held cashout |
 | C3U | luxury live floor UI | claude | in-progress | agent/claude-C3U | public/index.html, public/app.js, public/style.css, public/assets/** | load / | chic top-down floor, glows, watchlist, focus drawer |
+| C3U2 | floor redesign: plan x Swiss editorial (Opus) | claude | in-progress | agent/claude-C3U2 | public/index.html, public/app.js, public/style.css, public/assets/** | screenshot | hand-designed look |
