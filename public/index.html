@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="views/views.css">
 <link rel="stylesheet" href="style.css">
 </head><body>
 <div class="app">
@@ -37,13 +38,15 @@
     </section>
 
     <footer class="keys" id="keys">
-      <span><b class="kbd">F</b>floor</span><span><b class="kbd">T</b>suspect</span><span><b class="kbd">W</b>watched only</span>
+      <span><b class="kbd">F</b>floor</span><span><b class="kbd">T</b>table</span><span><b class="kbd">J</b>journey</span><span><b class="kbd">S</b>scale</span><span><b class="kbd">W</b>zoom</span>
       <span><b class="kbd">1</b><b class="kbd">2</b><b class="kbd">3</b>speed</span><span><b class="kbd">R</b>reset</span><span><b class="kbd">?</b></span>
     </footer>
   </aside>
 
   <main class="stage" id="stage">
+    <div class="floor-act" id="floorAct">
     <div class="plan-host" id="plan"></div>
+    <canvas class="amb" id="amb" aria-hidden="true"></canvas>
 
     <div class="titleblock">
       <div><span class="cap">Drawing</span><b>HE-01 · Salon floor, level 0</b></div>
@@ -52,10 +55,11 @@
       <div><span class="cap">Speed</span><span class="seg" id="speed"><button data-s="1">1×</button><button data-s="10">10×</button><button data-s="50">50×</button></span></div>
     </div>
 
-    <aside class="focus" id="focus" aria-hidden="true"></aside>
+    </div>
     <div class="legend" id="legend" hidden>
-      <div><b class="kbd">F</b> floor — close everything</div><div><b class="kbd">T</b> open the most suspicious player</div>
-      <div><b class="kbd">W</b> show only watched players</div><div><b class="kbd">1</b><b class="kbd">2</b><b class="kbd">3</b> speed 1× · 10× · 50×</div>
+      <div><b class="kbd">F</b> floor — close everything</div><div><b class="kbd">T</b> table zoom · most suspicious player</div>
+      <div><b class="kbd">J</b> journey · deposit → play → cash-out</div><div><b class="kbd">S</b> scale · the whole operation</div>
+      <div><b class="kbd">W</b> wide / close floor</div><div><b class="kbd">1</b><b class="kbd">2</b><b class="kbd">3</b> speed 1× · 10× · 50×</div>
       <div><b class="kbd">R</b> reset (seed 7)</div><div><b class="kbd">Esc</b> close</div>
     </div>
   </main>
@@ -66,5 +70,6 @@
   </section>
 </div>
 <script src="floor-plan.js"></script>
+<script src="ambient.js"></script>
 <script src="app.js"></script>
 </body></html>
