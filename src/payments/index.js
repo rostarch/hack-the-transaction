@@ -18,9 +18,9 @@ export function reset() { players.clear(); }
 export const flag = (a) => sx.flagEmail({ ...a, email: a.email ?? players.get(a.playerId)?.email });
 
 const key = []; // real (non-crowd) payments are kept separately so a busy crowd never pushes them out
-function push(p) {
+function push(p, sim) {
   recent.unshift(p); recent.length = Math.min(recent.length, 60);
-  if (p.stripe || p.obp) { key.unshift(p); key.length = Math.min(key.length, 60); }
+  if (p.stripe || p.obp || (!sim && p.status === 'held')) { key.unshift(p); key.length = Math.min(key.length, 60); }
   return p;
 }
 function base(kind, a, method) {
@@ -45,7 +45,7 @@ export async function deposit(a) {
       p.obp = await bank.recordDeposit({ ...a, stripePi: p.stripe?.paymentIntentId });
     }
   } catch (e) { p.status = 'error'; p.detail = String(e.message).slice(0, 120); }
-  return push(p);
+  return push(p, a.sim);
 }
 
 export async function cashout(a) {
@@ -61,7 +61,7 @@ export async function cashout(a) {
       p.obp = await bank.recordCashout({ ...a, stripePi: p.stripe?.paymentIntentId });
     } else if (a.hold && !wantStripe) { p.status = 'held'; p.detail = 'held (simulated)'; }
   } catch (e) { p.status = 'error'; p.detail = String(e.message).slice(0, 120); }
-  return push(p);
+  return push(p, a.sim);
 }
 
 export function status() { return { stripe: sx.info(), obp: bank.info(), recent, key }; }
