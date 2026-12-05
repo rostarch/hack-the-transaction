@@ -21,24 +21,37 @@ export function createJourney(casino, detector) {
     }
   }
 
+  function signals(report, t, seq) {
+    const record = players.get(report.playerId);
+    if (!record) return;
+    record.hands = report.hands;
+    for (const { id, label, detail, strength } of report.reasons) {
+      if (strength <= 0.5 || record.signals.has(id)) continue;
+      record.signals.add(id);
+      record.steps.push({ seq, step: { t, hand: report.hands, kind: 'signal', id, title: label, detail, strength } });
+    }
+  }
+
   casino.on('event', ({ type, tableId, data, t, seq }) => {
     if (type === 'reset') players.clear();
     if (type === 'snapshot') {
       for (const player of data.players) join(player);
     }
     if (type === 'player_join') join({ ...data, tableId, joinedT: t });
+    if (type === 'settle') {
+      // The detector may update reasons without broadcasting a score change.
+      const { players: reports } = detector.snapshot();
+      for (const report of Object.values(reports)) {
+        if (report.tableId === tableId) signals(report, t, seq);
+      }
+    }
 
     const record = players.get(data.playerId);
     if (!record) return;
     const add = (step) => record.steps.push({ seq, step: { t, hand: data.hands ?? record.hands, ...step } });
     switch (type) {
       case 'suspicion':
-        record.hands = data.hands;
-        for (const { id, label, detail, strength } of data.reasons) {
-          if (strength <= 0.5 || record.signals.has(id)) continue;
-          record.signals.add(id);
-          add({ kind: 'signal', id, title: label, detail, strength });
-        }
+        signals(data, t, seq);
         break;
       case 'alert':
         add({ kind: 'level', level: data.to, score: data.score, title: 'Moved to ' + data.to.toUpperCase() });

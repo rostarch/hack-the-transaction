@@ -39,7 +39,10 @@ function sandboxBank() {
 function sample(actors, count, offset) {
   const fraud = types.map((type) => actors.filter((actor) => actor.kind === type));
   const attempts = Array.from({ length: count }, (_, i) => fraud[(i + offset) % types.length][Math.floor(i / types.length)]);
-  return [...attempts, ...actors.filter((actor) => !actor.isFraud).slice(0, count * 4)];
+  const honest = actors.filter((actor) => actor.kind === 'honest');
+  const whales = actors.filter((actor) => actor.kind === 'whale');
+  const whaleCount = Math.round(count * 4 * whales.length / (honest.length + whales.length));
+  return [...attempts, ...honest.slice(0, count * 4 - whaleCount), ...whales.slice(0, whaleCount)];
 }
 
 function metrics(actors, threshold) {
